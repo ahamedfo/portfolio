@@ -153,14 +153,10 @@ async function imageDirectory(root) {
   return dailyRoot
 }
 
-async function validateImageFile(image, projectRoot) {
-  validateImage(image)
-  const root = await fs.realpath(projectRoot)
-  const dailyRoot = await imageDirectory(root)
-  const filename = path.join(dailyRoot, path.basename(image.src))
+async function readImageBytes(filename, validateLocation = async () => {}) {
   const stat = await fs.lstat(filename)
   check(stat.isFile() && !stat.isSymbolicLink(), 'daily image must be a regular file without symlinks')
-  check(inside(dailyRoot, await fs.realpath(filename)), 'daily image must remain inside public/daily')
+  await validateLocation()
   const handle = await fs.open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
     const opened = await handle.stat()
@@ -176,10 +172,10 @@ async function validateImageFile(image, projectRoot) {
     }
     const after = await handle.stat()
     check(bytesRead === opened.size && after.size === opened.size && after.mtimeMs === opened.mtimeMs && after.ctimeMs === opened.ctimeMs, 'daily image changed while it was being read; retry with a stable derivative')
-    await imageDirectory(root)
+    await validateLocation()
     const named = await fs.lstat(filename)
     check(named.isFile() && !named.isSymbolicLink() && named.dev === opened.dev && named.ino === opened.ino && named.size === opened.size && named.mtimeMs === opened.mtimeMs, 'daily image path changed while it was being read; retry with a stable derivative')
-    check(inside(dailyRoot, await fs.realpath(filename)), 'daily image must remain inside public/daily')
+    await validateLocation()
     const header = bytes.subarray(0, bytesRead)
     const extension = path.extname(filename)
     const matches = extension === '.png'
@@ -188,20 +184,84 @@ async function validateImageFile(image, projectRoot) {
         ? bytesRead >= 12 && header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP'
         : bytesRead >= 3 && header[0] === 255 && header[1] === 216 && header[2] === 255
     check(matches, 'daily image signature must match its PNG, JPEG, or WebP extension')
-    return createHash('sha256').update(header).digest('hex')
+    return header
   } finally {
     await handle.close()
   }
 }
 
-/** Structural validation is separate from checking approved local asset files. */
-export async function validateImageAssets(value, projectRoot = PROJECT_ROOT) {
+function imageDigest(bytes) {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+async function validateImageFile(image, projectRoot) {
+  validateImage(image)
+  const root = await fs.realpath(projectRoot)
+  const dailyRoot = await imageDirectory(root)
+  const filename = path.join(dailyRoot, path.basename(image.src))
+  const bytes = await readImageBytes(filename, async () => {
+    await imageDirectory(root)
+    check(inside(dailyRoot, await fs.realpath(filename)), 'daily image must remain inside public/daily')
+  })
+  const digest = imageDigest(bytes)
+  check(path.basename(filename) === `${digest}${path.extname(filename)}`, 'daily image bytes changed or filename does not match its SHA256 content hash; prepare and approve a new derivative')
+  return digest
+}
+
+/** Copy an already reviewed public derivative, never an unreviewed original. */
+export async function prepareImage({ input, projectRoot = PROJECT_ROOT }) {
+  check(typeof input === 'string' && input.length > 0, '--input is required')
+  const root = await fs.realpath(projectRoot)
+  const source = path.resolve(input)
+  check(!inside(root, source) && !inside(root, await fs.realpath(source)), 'reviewed derivative input must be outside the checkout')
+  const extension = path.extname(source)
+  check(/^\.(?:png|jpe?g|webp)$/.test(extension), 'reviewed derivative must use a lowercase PNG, JPEG, or WebP extension')
+  const bytes = await readImageBytes(source, async () => {
+    check(!inside(root, await fs.realpath(source)), 'reviewed derivative input must remain outside the checkout')
+  })
+  const src = `/daily/${imageDigest(bytes)}${extension}`
+  // Create each directory separately and inspect it before using its children.
+  for (const directory of [path.join(root, 'public'), path.join(root, 'public', 'daily')]) {
+    try { await fs.mkdir(directory) } catch (error) { if (error.code !== 'EEXIST') throw error }
+    const stat = await fs.lstat(directory)
+    check(stat.isDirectory() && !stat.isSymbolicLink() && inside(root, await fs.realpath(directory)), 'daily image directories must be real directories without symlinks')
+  }
+  const directory = await imageDirectory(root)
+  const filename = path.join(directory, path.basename(src))
+  const temp = path.join(directory, `.prepare-${randomUUID()}.tmp`)
+  let created = false
+  try {
+    const handle = await fs.open(temp, 'wx', 0o644)
+    try { await handle.writeFile(bytes); await handle.sync() } finally { await handle.close() }
+    await imageDirectory(root)
+    // An exclusive hard link publishes complete bytes without replacing an asset.
+    try { await fs.link(temp, filename); created = true } catch (error) { if (error.code !== 'EEXIST') throw error }
+    await validateImageFile({ src, alt: 'Reviewed derivative', caption: 'Reviewed derivative.', width: 1, height: 1 }, root)
+    return { src, created }
+  } finally { await fs.rm(temp, { force: true }) }
+}
+
+/** Full-feed checks also audit everything Next would copy from public/daily. */
+export async function validateImageAssets(value, projectRoot = PROJECT_ROOT, { allowUnreferenced = false } = {}) {
   const feed = validateFeed(value)
   const checked = new Set()
   for (const entry of feed.entries) {
     if (!entry.image || checked.has(entry.image.src)) continue
     await validateImageFile(entry.image, projectRoot)
     checked.add(entry.image.src)
+  }
+  if (!allowUnreferenced) {
+    const root = await fs.realpath(projectRoot)
+    let directory
+    try { directory = await imageDirectory(root) } catch (error) {
+      if (error.code !== 'ENOENT' || checked.size > 0) throw error
+      return { imagesChecked: 0 }
+    }
+    for (const item of await fs.readdir(directory, { withFileTypes: true })) {
+      check(item.isFile() && !item.isSymbolicLink(), 'public/daily must contain only referenced regular images, without directories or symlinks')
+      check(checked.has(`/daily/${item.name}`), `unreferenced file in public/daily: ${item.name}; remove it before building`)
+    }
+    await imageDirectory(root)
   }
   return { imagesChecked: checked.size }
 }
@@ -323,17 +383,20 @@ export async function importDraft({ draftId, privateDir, feed = 'content/daily.j
       if (error.code !== 'ENOENT') throw error
       current = { schemaVersion: 1, updatedAt: new Date().toISOString(), entries: [] }
     }
-    await validateImageAssets(current, root)
+    // A candidate's prepared image is not referenced by the current feed yet.
+    await validateImageAssets(current, root, { allowUnreferenced: true })
     if (draft.entry.image) {
       check(await validateImageFile(draft.entry.image, root) === draft.imageSha256, 'image bytes changed after proposal; prepare and approve a new draft')
     }
     const existing = current.entries.find(entry => entry.id === draft.entry.id)
     if (existing) {
       check(entryHash(existing) === entryHash(draft.entry), 'an entry with this ID already exists with different content; use a new ID or review an explicit edit')
+      await validateImageAssets(current, root)
       return { imported: false, id: existing.id, feed: filename }
     }
     const entries = [...current.entries, draft.entry].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
     const next = validateFeed({ schemaVersion: 1, updatedAt: new Date().toISOString(), entries })
+    await validateImageAssets(next, root)
     await atomicJson(filename, next, 0o644)
     return { imported: true, id: draft.entry.id, feed: filename }
   } finally {
@@ -344,6 +407,7 @@ export async function importDraft({ draftId, privateDir, feed = 'content/daily.j
 
 const HELP = `Local daily feed CLI. No network or model calls.
 
+prepare-image --input /absolute/private/reviewed-derivative.png
 propose --input candidate.json --private-dir /absolute/private/path
 approve --draft DRAFT_ID --sha256 REVIEWED_HASH --private-dir /absolute/private/path
 import --draft DRAFT_ID --private-dir /absolute/private/path [--feed content/daily.json]
@@ -356,6 +420,7 @@ async function main(args) {
   const command = args.shift()
   if (!command || command === '--help' || command === 'help') { console.log(HELP); return }
   const permitted = {
+    'prepare-image': ['input'],
     propose: ['input', 'private-dir'], approve: ['draft', 'sha256', 'private-dir'],
     import: ['draft', 'private-dir', 'feed'], validate: ['feed'],
   }[command]
@@ -370,7 +435,8 @@ async function main(args) {
   }
   let result
   const common = { privateDir: options['private-dir'], draftId: options.draft }
-  if (command === 'propose') {
+  if (command === 'prepare-image') result = await prepareImage({ input: options.input })
+  else if (command === 'propose') {
     check(options.input, '--input is required')
     result = await propose({ ...common, input: options.input })
   } else if (command === 'approve') result = await approve({ ...common, sha256: options.sha256 })

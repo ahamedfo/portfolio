@@ -43,7 +43,7 @@ The parent directory must already exist.
 It fails without changing the feed when validation or approval fails.
 
 For a note without an image, the SHA256 covers the complete entry with canonical object-key ordering, preserving the original approval format.
-For a photo note, the proposal hash combines that complete public entry with a private SHA256 of the actual reviewed image bytes.
+For a photo note, the private proposal hash combines that complete public entry with a SHA256 of the actual reviewed image bytes.
 Changing wording, stage, date, tags, link order, image metadata, or photo bytes invalidates the previous approval.
 Object-key ordering alone does not change the hash.
 Approval records provide a local review trail; they do not prove human identity or prevent someone with write access from forging both a draft and an approval.
@@ -118,7 +118,7 @@ Add the optional image object to a candidate only after preparing the public der
 
 ```json
 "image": {
-  "src": "/daily/2026-12-03-evaluation-prototype.png",
+  "src": "/daily/5c7db88c66047ee1686c7631f5d9a16d89d24c428f8c23252226a2cc89d7ff2e.png",
   "alt": "A local evaluation prototype showing a comparison of two outputs",
   "caption": "A public-safe view of the prototype discussed in this note.",
   "width": 1280,
@@ -127,9 +127,10 @@ Add the optional image object to a candidate only after preparing the public der
 ```
 
 All five image fields are required when `image` is present.
-The `src` must use `/daily/` followed by a lowercase basename containing letters, numbers, hyphens, or underscores, then `.png`, `.jpg`, `.jpeg`, or `.webp`.
+For file-backed validation, `src` must use `/daily/` followed by the exact 64-character lowercase SHA256 of the reviewed derivative's bytes, then `.png`, `.jpg`, `.jpeg`, or `.webp`.
+Use the path returned by `prepare-image`; the hash above only illustrates the format.
 Nested paths, remote URLs, query strings, fragments, encoding, hidden files, and traversal are refused.
-The basename must begin with a letter or number and contain at most 96 characters before its extension.
+Pure structural validation accepts bounded safe basenames, but proposal, approval, import, and build validation enforce the content-addressed filename against the actual file.
 Alt text is nonempty plain text of at most 180 characters, and the caption is nonempty plain text of at most 240 characters.
 Width and height are declared integer dimensions from 1 through 8192.
 Use the actual dimensions of the approved derivative.
@@ -140,22 +141,43 @@ The publishing sequence is:
 2. Choose an image that supports the selected note, then inspect its full resolution and visible background.
 3. Crop or redact identifying details, including client names, faces without permission, badges, document text, monitor tabs, terminal paths, tickets, account names, internal hostnames, and confidential numbers.
 4. Remove location and other unnecessary embedded metadata using a trusted local image-processing tool.
-5. Inspect the resulting derivative and its caption before copying it to `public/daily/` with a new descriptive filename.
-6. Propose the note, review the exact public image fields together with the actual picture, approve, and import.
+5. Inspect the resulting derivative and its caption, then run `prepare-image` on that reviewed private file to install the content-addressed public asset.
+6. Set the candidate's `image.src` to the returned path, propose the note, review the exact public image fields together with the actual picture, approve, and import.
+
+```sh
+node scripts/daily-feed.mjs prepare-image \
+  --input /Users/ahamed/portfolio-private/daily/reviewed-derivative.png
+```
+
+This command does not crop, redact, strip metadata, inspect content, or approve the note.
+Its input must be a regular PNG, JPEG, or WebP file outside the checkout, with a lowercase extension.
+It reads a bounded, stable snapshot, writes a complete temporary file, and installs it under its content hash without overwriting an existing asset.
+Repeating preparation of the same bytes is a no-op; different bytes receive a different filename.
+An existing asset whose bytes disagree with its filename causes an error rather than being silently repaired or overwritten.
+Until the approved note has been imported, that staged asset is unreferenced and deliberately blocks a build.
+Prepare and import one photo note at a time, or remove unused staged derivatives before publishing.
+If a process crashes during preparation, inspect any `.prepare-*.tmp` file in `public/daily/` and remove it after confirming no preparation is running.
+The build rejects these leftovers rather than exporting them.
 
 The private proposal records an `imageSha256` digest of the reviewed derivative and combines it with the complete public entry in the proposal hash.
 The approval covers that combined hash, binding the note text, image source, caption, alt text, dimensions, and exact picture bytes.
 Proposal, approval, and import require the asset to exist.
-Approval and import recompute its digest, so substituting a different valid image at the same path is rejected.
+Proposal, approval, import, and build validation recompute its digest, so substituting a different valid image at the same path is rejected even after the note has been imported.
 Changing both the private digest and proposal hash still cannot reuse the old approval.
-The image digest and private approval data never enter the public feed.
-Keep approved image assets immutable after import, using a new derivative filename and a new reviewed note when changing the picture.
+The asset's content digest is public in its filename because the derivative is itself public.
+That public asset identifier is distinct from the combined proposal hash, approval record, draft ID, and private evidence, which never enter the public feed.
+Keep approved image assets immutable after import, preparing a new derivative and reviewing a new note when changing the picture.
 
 Structural `validateFeed` remains a pure check and does not read files.
-The proposal command, approval command, import command, and CLI `validate` also check that referenced images exist inside `public/daily/`, use real directories and regular files without symlinks, contain fewer than 10,000,000 bytes, and begin with the format signature matching their extension.
+The proposal command, approval command, import command, and CLI `validate` also check that referenced images exist inside `public/daily/`, use real directories and regular files without symlinks, contain fewer than 10,000,000 bytes, begin with the format signature matching their extension, and match their filename's content digest.
 The image read is bounded by that limit and rejects a file that changes while its digest is being read.
 A missing or invalid picture blocks approval/import instead of publishing a broken reference.
 Existing notes without an image remain valid.
+Full-feed validation inventories the entire `public/daily/` directory because Next copies every file there into the static export.
+Every file must be referenced by the final feed; unreferenced photographs, raw intermediates, hidden metadata files, unknown files, directories, and symlinks all block import and build.
+Candidate proposal and approval inspect only that candidate's image, so existing published images do not become false orphans during review.
+`validateImageAssets` performs the full audit by default.
+Its internal `allowUnreferenced: true` option is used only to check existing references while constructing an import's final combined feed; CLI `validate` and prebuild never enable it.
 
 These checks identify a local asset and its format family.
 They do not decode the complete picture, verify its declared pixel dimensions, remove EXIF, analyze what it shows, or prove that it is safe to publish.
@@ -273,6 +295,7 @@ Do not have a bot automatically delete locks or bypass validation after a failed
 
 `node --test scripts/daily-feed.test.mjs` exercises the real local flow in temporary isolated checkouts.
 It covers unknown and private fields, markup and control-character input, unsafe links, real dates, approval hashes, tampered drafts and approvals, private-path isolation, duplicate imports, conflicts, feature uniqueness, file preservation, locks, and CLI invocation.
+Photo cases cover bounded reads, symlinks, atomic pathname replacement during hashing, content-addressed preparation, exclusive installation, interrupted-write cleanup, idempotent retries, second-photo imports, orphan inventory, and valid PNG/JPEG substitution after import.
 The tests do not read production bot state or contact any service.
 
 ## Automatic public video updates

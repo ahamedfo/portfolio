@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'schedule' || vars.PUBLIC_SOURCE_SYNC_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.PUBLIC_SOURCE_SYNC_ENABLED == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -39,7 +39,7 @@ jobs:
         run: npm test
 
       - name: Sync public YouTube uploads
-        if: vars.PUBLIC_SOURCE_SYNC_ENABLED == 'true'
+        if: vars.PUBLIC_SOURCE_SYNC_ENABLED == 'true' && github.event_name != 'push'
         id: sync
         continue-on-error: true
         run: npm run sync:youtube
@@ -49,7 +49,7 @@ jobs:
         run: echo '::warning::YouTube sync failed. Building with the last valid committed feed.'
 
       - name: Save new public entries
-        if: vars.PUBLIC_SOURCE_SYNC_ENABLED == 'true' && steps.sync.outcome == 'success'
+        if: vars.PUBLIC_SOURCE_SYNC_ENABLED == 'true' && github.event_name != 'push' && steps.sync.outcome == 'success'
         run: |
           if ! git diff --quiet -- content/daily.json; then
             git config user.name 'github-actions[bot]'

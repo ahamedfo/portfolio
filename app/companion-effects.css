@@ -1,0 +1,27 @@
+/* The pupils are registered to the existing idea-pose sprite, not an emoji. */
+.spiral-eyes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.spiral-eye-spin { transform-box: fill-box; transform-origin: center; animation: spiral-eye-turn .65s linear infinite; }
+.spiral-eye-spin-reverse { animation-direction: reverse; }
+.notebook-random { display: grid; grid-template-columns: 19px minmax(0,1fr) 12px; justify-items: center; margin-top: 18px; min-height: 44px; padding: 14px 6px 15px; }
+.notebook-random>span { min-width: 0; text-align: center; line-height: 1.5; }
+.notebook-random .notebook-random-icon { width: 19px; height: 19px; overflow: visible; }
+.notebook-random:is(:hover,:focus-visible)>.arrow-icon { transform: none; }
+.notebook-random:focus-visible { outline: none; border-radius: 0; color: var(--accent); }
+.notebook-random:focus-visible>span { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.shuffle-branch-forward,.shuffle-branch-back { transform-origin: 12px 12px; }
+.notebook-random[data-hovered='true'] .shuffle-branch-forward { animation: shuffle-weave .6s linear infinite; }
+.notebook-random[data-hovered='true'] .shuffle-branch-back { animation: shuffle-weave .6s linear -.3s infinite; }
+.notebook-random[data-picking='true'] { color: var(--accent); }
+@keyframes spiral-eye-turn { to { transform: rotate(360deg); } }
+@keyframes shuffle-weave {
+  0%,100% { transform: translate(0,-3px) rotate(-6deg); opacity: .65; }
+  25% { transform: translate(2px,0) rotate(0); opacity: 1; }
+  50% { transform: translate(0,3px) rotate(6deg); opacity: 1; }
+  75% { transform: translate(-2px,0) rotate(0); opacity: .65; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .spiral-eyes { display: none; }
+  .shuffle-branch-forward,.shuffle-branch-back { animation: none !important; transform: none !important; }
+}
+:root[data-motion='paused'] .spiral-eyes { display: none; }
+:root[data-motion='paused'] .shuffle-branch-forward,:root[data-motion='paused'] .shuffle-branch-back { animation: none !important; transform: none !important; }

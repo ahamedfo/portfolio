@@ -1,37 +1,40 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { praiseFor } from '@/content/praise'
 
 /**
  * The rolodex.
  *
- * It advances on its own every eight seconds, which Ahamed asked for twice.
- * Three things keep that from being the usual autoplay nuisance:
- *
- *   - it pauses while the pointer is over it, and while anything inside it has
- *     keyboard focus, so it never moves out from under someone reading
- *   - `prefers-reduced-motion` turns the timer off entirely
- *   - the dots are real buttons, so taking manual control is always possible,
- *     and doing so stops the timer for good
- *
- * Eight seconds is deliberate. These quotes run about sixty words, which is
- * roughly six seconds of reading, so the interval gives a slow reader a margin
- * rather than racing them.
+ * Automatic rotation pauses for hover, focus, hidden tabs, or reduced/paused
+ * motion. Selecting a recommendation gives the reader permanent control.
  */
 const INTERVAL_MS = 8000
 
 export default function Praise({ roleId }: { roleId: string }) {
   const items = praiseFor(roleId)
   const [active, setActive] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const [tookControl, setTookControl] = useState(false)
-  const reduced = useRef(false)
+  const [canRotate, setCanRotate] = useState(false)
 
   useEffect(() => {
-    reduced.current =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setCanRotate(
+      !preference.matches && document.documentElement.dataset.motion !== 'paused' &&
+      document.visibilityState === 'visible',
+    )
+    const observer = new MutationObserver(sync)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] })
+    preference.addEventListener('change', sync)
+    document.addEventListener('visibilitychange', sync)
+    sync()
+    return () => {
+      observer.disconnect()
+      preference.removeEventListener('change', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
   }, [])
 
   const stop = useCallback((i: number) => {
@@ -40,10 +43,10 @@ export default function Praise({ roleId }: { roleId: string }) {
   }, [])
 
   useEffect(() => {
-    if (items.length < 2 || paused || tookControl || reduced.current) return
+    if (items.length < 2 || hovered || focused || tookControl || !canRotate) return
     const t = setInterval(() => setActive((i) => (i + 1) % items.length), INTERVAL_MS)
     return () => clearInterval(t)
-  }, [items.length, paused, tookControl])
+  }, [items.length, hovered, focused, tookControl, canRotate])
 
   if (items.length === 0) return null
   const current = items[active]
@@ -52,17 +55,19 @@ export default function Praise({ roleId }: { roleId: string }) {
     <section
       aria-label="What people who worked with Ahamed said"
       className="mt-9"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+      }}
     >
       {/* Say what this is. It was previously just a quote sitting on the page
           with no label, which left the reader to work out why it was there. */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h4 className="eyebrow text-primary-hover">What they said about working with me</h4>
         {items.length > 1 && (
-          <span aria-live="polite" className="font-mono text-[0.6875rem] tnum text-ink-subtle">
+          <span className="font-mono text-[0.6875rem] tnum text-ink-subtle">
             {active + 1} of {items.length}
           </span>
         )}
@@ -123,14 +128,17 @@ export default function Praise({ roleId }: { roleId: string }) {
                 aria-label={`From ${p.author}`}
                 aria-current={i === active ? 'true' : undefined}
                 onClick={() => stop(i)}
-                className={`h-2 rounded-full transition-all ${
+                className="flex h-8 min-w-8 items-center justify-center rounded"
+              >
+                <span aria-hidden className={`block h-2 rounded-full transition-all ${
                   i === active ? 'w-7 bg-primary' : 'w-2 bg-hairline-strong hover:bg-ink-subtle'
-                }`}
-              />
+                }`} />
+              </button>
             ))}
           </div>
         </div>
       )}
+      <p className="sr-only" role="status">{tookControl ? `${current.author}: ${current.quote}` : ''}</p>
     </section>
   )
 }

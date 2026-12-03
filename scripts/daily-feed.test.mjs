@@ -7,7 +7,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { approve, entryHash, importDraft, proposalHash, propose, validateEntry, validateFeed, validateImageAssets } from './daily-feed.mjs'
+import { approve, entryHash, importDraft, prepareImage, proposalHash, propose, validateEntry, validateFeed, validateImageAssets } from './daily-feed.mjs'
 
 const run = promisify(execFile)
 const entry = (overrides = {}) => ({
@@ -20,8 +20,9 @@ const entry = (overrides = {}) => ({
   featured: true, ...overrides,
 })
 const feed = (entries = []) => ({ schemaVersion: 1, updatedAt: '2026-12-03T18:00:00Z', entries })
+const photoSource = (bytes, extension = 'png') => `/daily/${createHash('sha256').update(bytes).digest('hex')}.${extension}`
 const image = (overrides = {}) => ({
-  src: '/daily/example-evaluation.png', alt: 'An evaluation result on a local test screen',
+  src: photoSource(PNG), alt: 'An evaluation result on a local test screen',
   caption: 'A public-safe view of the prototype.', width: 640, height: 480, ...overrides,
 })
 // Synthetic 1x1 color swatches, not private photographs.
@@ -56,6 +57,15 @@ async function approved(t, overrides = {}) {
   const draft = await propose(f)
   await approve({ ...f, draftId: draft.draftId, sha256: draft.sha256 })
   return { ...f, draftId: draft.draftId, draft }
+}
+
+async function cliFixture(t) {
+  const f = await fixture(t)
+  const scripts = path.join(f.projectRoot, 'scripts')
+  await fs.mkdir(scripts)
+  const script = path.join(scripts, 'daily-feed.mjs')
+  await fs.copyFile(fileURLToPath(new URL('./daily-feed.mjs', import.meta.url)), script)
+  return { ...f, cli: async (...args) => JSON.parse((await run(process.execPath, [script, ...args])).stdout) }
 }
 
 test('accepts a complete plain-text entry and binds object fields in canonical order', () => {
@@ -111,12 +121,13 @@ test('pure feed validation checks image shape without reading the filesystem', (
 
 test('asset validation accepts regular local PNG, JPEG and WebP signatures', async t => {
   const f = await fixture(t)
-  const photos = [image(), image({ src: '/daily/photo.jpg' }), image({ src: '/daily/photo.jpeg' }), image({ src: '/daily/photo.webp' })]
   const signatures = [PNG, Buffer.from([255, 216, 255, 224]), Buffer.from([255, 216, 255, 224]), Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')])]
+  const photos = ['png', 'jpg', 'jpeg', 'webp'].map((extension, index) => image({ src: photoSource(signatures[index], extension) }))
   for (let index = 0; index < photos.length; index++) await addImage(f, photos[index], signatures[index])
   const entries = photos.map((photo, index) => entry({ id: `photo-${index}`, featured: false, image: photo }))
   assert.deepEqual(await validateImageAssets(feed(entries), f.projectRoot), { imagesChecked: 4 })
-  assert.deepEqual(await validateImageAssets(feed(), f.projectRoot), { imagesChecked: 0 })
+  await assert.rejects(validateImageAssets(feed(), f.projectRoot), /unreferenced/)
+  assert.deepEqual(await validateImageAssets(feed(), f.projectRoot, { allowUnreferenced: true }), { imagesChecked: 0 })
 })
 
 test('asset validation rejects missing, empty, oversized, and extension-mismatched files', async t => {
@@ -202,7 +213,7 @@ test('image metadata cannot be changed while reusing a prior approval', async t 
 test('valid PNG and JPEG replacements cannot reuse a proposal or approval', async t => {
   for (const [extension, original, replacement] of [['png', PNG, OTHER_PNG], ['jpg', JPEG, OTHER_JPEG]]) {
     const f = await fixture(t)
-    const photo = image({ src: `/daily/bound-photo.${extension}`, width: 1, height: 1 })
+    const photo = image({ src: photoSource(original, extension), width: 1, height: 1 })
     const candidate = entry({ image: photo })
     const filename = await addImage(f, photo, original)
     await fs.writeFile(f.input, JSON.stringify(candidate))
@@ -211,17 +222,18 @@ test('valid PNG and JPEG replacements cannot reuse a proposal or approval', asyn
     assert.equal(draft.imageSha256, createHash('sha256').update(original).digest('hex'))
     assert.equal(draft.sha256, proposalHash(candidate, draft.imageSha256))
     await fs.writeFile(filename, replacement)
-    await assert.rejects(approve(options), /image bytes changed after proposal/)
+    await assert.rejects(approve(options), /image bytes changed/)
     await fs.writeFile(filename, original)
     await approve(options)
     await fs.writeFile(filename, replacement)
-    await assert.rejects(importDraft(options), /image bytes changed after proposal/)
+    await assert.rejects(importDraft(options), /image bytes changed/)
     await assert.rejects(fs.access(f.feedPath))
     await fs.writeFile(filename, original)
     await importDraft(options)
     const publicFeed = await fs.readFile(f.feedPath, 'utf8')
     assert.equal(publicFeed.includes('imageSha256'), false)
-    assert.equal(publicFeed.includes(draft.imageSha256), false)
+    assert.equal(publicFeed.includes(draft.imageSha256), true, 'only the public asset digest appears in its filename')
+    assert.equal(publicFeed.includes(draft.sha256), false, 'the private combined approval hash remains private')
     assert.equal((await importDraft(options)).imported, false)
   }
 })
@@ -229,18 +241,131 @@ test('valid PNG and JPEG replacements cannot reuse a proposal or approval', asyn
 test('tampering with a photo digest and proposal hash still cannot reuse the previous approval', async t => {
   const f = await fixture(t)
   const candidate = entry({ image: image() })
-  const filename = await addImage(f)
+  await addImage(f)
   await fs.writeFile(f.input, JSON.stringify(candidate))
   const draft = await propose(f)
   const options = { ...f, draftId: draft.draftId, sha256: draft.sha256 }
   await approve(options)
-  await fs.writeFile(filename, OTHER_PNG)
+  const changedEntry = entry({ image: image({ src: photoSource(OTHER_PNG) }) })
+  await addImage(f, changedEntry.image, OTHER_PNG)
   const changedDigest = createHash('sha256').update(OTHER_PNG).digest('hex')
-  const changed = { ...draft, imageSha256: changedDigest, sha256: proposalHash(candidate, changedDigest) }
+  const changed = { ...draft, entry: changedEntry, imageSha256: changedDigest, sha256: proposalHash(changedEntry, changedDigest) }
   await fs.writeFile(path.join(f.privateDir, 'drafts', `${draft.draftId}.json`), JSON.stringify(changed))
   await assert.rejects(importDraft(options), /approval does not match/)
   await assert.rejects(approve(options), /exact reviewed entry/)
   await assert.rejects(fs.access(f.feedPath))
+})
+
+test('prepare-image installs complete content-addressed derivatives without overwriting existing images', async t => {
+  const f = await fixture(t)
+  const source = path.join(f.folder, 'reviewed.png')
+  await fs.writeFile(source, PNG)
+  const results = await Promise.all([prepareImage({ ...f, input: source }), prepareImage({ ...f, input: source })])
+  assert.deepEqual(results.map(result => result.created).sort(), [false, true])
+  assert.equal(results[0].src, photoSource(PNG))
+  assert.deepEqual(await fs.readFile(path.join(f.projectRoot, 'public', results[0].src)), PNG)
+  await fs.writeFile(source, OTHER_PNG)
+  const next = await prepareImage({ ...f, input: source })
+  assert.equal(next.src, photoSource(OTHER_PNG))
+  assert.equal(next.created, true)
+  const directory = path.join(f.projectRoot, 'public', 'daily')
+  assert.deepEqual((await fs.readdir(directory)).sort(), [path.basename(photoSource(PNG)), path.basename(photoSource(OTHER_PNG))].sort())
+  await fs.writeFile(path.join(directory, path.basename(next.src)), PNG)
+  await assert.rejects(prepareImage({ ...f, input: source }), /filename does not match/)
+  assert.deepEqual(await fs.readFile(path.join(directory, path.basename(next.src))), PNG, 'an existing asset is never overwritten')
+  assert.equal((await fs.readdir(directory)).some(name => name.startsWith('.prepare-')), false)
+})
+
+test('prepare-image rejects unchecked paths and removes incomplete temporary files on write failure', async t => {
+  const f = await fixture(t)
+  const source = path.join(f.folder, 'reviewed.png')
+  await fs.writeFile(source, PNG)
+  const link = path.join(f.folder, 'linked.png')
+  await fs.symlink(source, link)
+  await assert.rejects(prepareImage({ ...f, input: link }), /regular file without symlinks/)
+  const inCheckout = path.join(f.projectRoot, 'reviewed.png')
+  await fs.copyFile(source, inCheckout)
+  await assert.rejects(prepareImage({ ...f, input: inCheckout }), /outside the checkout/)
+  const unknown = path.join(f.folder, 'reviewed.gif')
+  await fs.copyFile(source, unknown)
+  await assert.rejects(prepareImage({ ...f, input: unknown }), /extension/)
+  const opened = await fs.open(source, 'r')
+  const prototype = Object.getPrototypeOf(opened)
+  await opened.close()
+  const writeFile = prototype.writeFile
+  const mock = t.mock.method(prototype, 'writeFile', async function (bytes, ...args) {
+    await writeFile.call(this, bytes.subarray(0, 12), ...args)
+    throw new Error('injected interrupted write')
+  })
+  await assert.rejects(prepareImage({ ...f, input: source }), /interrupted write/)
+  mock.mock.restore()
+  assert.deepEqual(await fs.readdir(path.join(f.projectRoot, 'public', 'daily')), [])
+  assert.equal((await prepareImage({ ...f, input: source })).created, true, 'a retry safely completes preparation')
+})
+
+test('full-feed validation rejects every unreferenced public/daily item, even for a text-only feed', async t => {
+  const f = await fixture(t)
+  await fs.mkdir(path.join(f.projectRoot, 'public', 'daily'), { recursive: true })
+  const directory = path.join(f.projectRoot, 'public', 'daily')
+  for (const name of ['raw-photo.png', path.basename(photoSource(PNG)), '.DS_Store', '.prepare-interrupted.tmp', 'private.txt']) {
+    await fs.writeFile(path.join(directory, name), PNG)
+    await assert.rejects(validateImageAssets(feed(), f.projectRoot), /unreferenced/)
+    await fs.rm(path.join(directory, name))
+  }
+  await fs.mkdir(path.join(directory, 'unreviewed'))
+  await assert.rejects(validateImageAssets(feed(), f.projectRoot), /without directories or symlinks/)
+  await fs.rm(path.join(directory, 'unreviewed'), { recursive: true })
+  await fs.symlink(f.folder, path.join(directory, 'linked'))
+  await assert.rejects(validateImageAssets(feed(), f.projectRoot), /without directories or symlinks/)
+  await fs.rm(path.join(directory, 'linked'))
+  assert.deepEqual(await validateImageAssets(feed(), f.projectRoot), { imagesChecked: 0 })
+})
+
+test('a second candidate can be proposed and approved alongside existing published images', async t => {
+  const f = await fixture(t)
+  await addImage(f)
+  await fs.writeFile(f.input, JSON.stringify(entry({ image: image() })))
+  const first = await propose(f)
+  await approve({ ...f, draftId: first.draftId, sha256: first.sha256 })
+  await importDraft({ ...f, draftId: first.draftId })
+  const second = entry({ id: 'second-photo', featured: false, image: image({ src: photoSource(OTHER_PNG) }) })
+  await addImage(f, second.image, OTHER_PNG)
+  await fs.writeFile(f.input, JSON.stringify(second))
+  const draft = await propose(f)
+  await approve({ ...f, draftId: draft.draftId, sha256: draft.sha256 })
+  assert.equal((await importDraft({ ...f, draftId: draft.draftId })).imported, true)
+  assert.deepEqual(await validateImageAssets(JSON.parse(await fs.readFile(f.feedPath, 'utf8')), f.projectRoot), { imagesChecked: 2 })
+})
+
+test('CLI rejects orphan photos and post-import valid-image replacements, while preserving the last feed', async t => {
+  for (const [extension, original, replacement] of [['png', PNG, OTHER_PNG], ['jpg', JPEG, OTHER_JPEG]]) {
+    const { cli, ...f } = await cliFixture(t)
+    const source = path.join(f.folder, `reviewed.${extension}`)
+    await fs.writeFile(source, original)
+    await fs.writeFile(f.feedPath, JSON.stringify(feed()))
+    const prepared = await cli('prepare-image', '--input', source)
+    assert.equal(prepared.src, photoSource(original, extension))
+    assert.deepEqual(await cli('prepare-image', '--input', source), { src: prepared.src, created: false })
+    await assert.rejects(cli('validate'), /unreferenced/)
+    await fs.writeFile(f.input, JSON.stringify(entry({ image: image({ src: prepared.src, width: 1, height: 1 }) })))
+    const draft = await cli('propose', '--input', f.input, '--private-dir', f.privateDir)
+    await cli('approve', '--draft', draft.draftId, '--sha256', draft.sha256, '--private-dir', f.privateDir)
+    await cli('import', '--draft', draft.draftId, '--private-dir', f.privateDir)
+    assert.deepEqual(await cli('validate'), { valid: true })
+    const saved = await fs.readFile(f.feedPath)
+    const orphan = path.join(f.projectRoot, 'public', 'daily', 'unreviewed-original.png')
+    await fs.writeFile(orphan, PNG)
+    await assert.rejects(cli('validate'), /unreferenced/)
+    await fs.rm(orphan)
+    const published = path.join(f.projectRoot, 'public', prepared.src)
+    await fs.writeFile(published, replacement)
+    await assert.rejects(cli('validate'), /filename does not match its SHA256 content hash/)
+    assert.deepEqual(await fs.readFile(f.feedPath), saved)
+    await fs.writeFile(published, original)
+    assert.deepEqual(await cli('validate'), { valid: true })
+    assert.equal((await cli('import', '--draft', draft.draftId, '--private-dir', f.privateDir)).imported, false)
+    assert.deepEqual(await fs.readFile(f.feedPath), saved)
+  }
 })
 
 test('rejects unknown private fields at every public level', () => {

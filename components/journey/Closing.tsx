@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { profile } from '@/content/profile'
 import { log } from '@/content/log'
-import { cases } from '@/content/cases'
 
 /**
  * The end of the line.
@@ -12,7 +11,7 @@ import { cases } from '@/content/cases'
  */
 const destinations = [
   {
-    href: `/work/${cases[1].id}`,
+    href: '/work/streaming-policy-demo',
     label: 'The policy hook that said no',
     detail: 'An agent tried to delete something. The user said yes. It was blocked anyway.',
   },
@@ -24,7 +23,7 @@ const destinations = [
   {
     href: '/work',
     label: 'All the work',
-    detail: `${log.length - 1} pieces, filterable by what they have in common.`,
+    detail: `${log.length} pieces, filterable by what they have in common.`,
   },
   {
     href: '/experience',

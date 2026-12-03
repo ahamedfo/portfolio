@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import DeskCompanion, { type CompanionPhase } from './DeskCompanion'
 import { type DailyEntry } from '@/lib/daily'
@@ -12,7 +12,10 @@ import { Arrow } from './Icons'
 type CompanionStep = { frame: number; phase: CompanionPhase; duration: number }
 type CompanionState = Pick<CompanionStep, 'frame' | 'phase'> & { animated: boolean }
 
-// The pauses and hand transitions belong to one story, not separate idle timers.
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+const PICK_DURATION = 1000
+
+// Ambient, curious, and picking actions all share the same scheduler.
 const SEQUENCE: CompanionStep[] = [
   ...Array.from({ length: 20 }, (_, index) => ({ frame: index % 4, phase: 'work' as const, duration: 240 })),
   { frame: 4, phase: 'thinking', duration: 480 },
@@ -28,11 +31,30 @@ const SEQUENCE: CompanionStep[] = [
   { frame: 14, phase: 'work', duration: 220 },
   { frame: 15, phase: 'work', duration: 220 },
 ]
+const CURIOUS: CompanionStep[] = [
+  { frame: 6, phase: 'curious', duration: 180 },
+  { frame: 7, phase: 'curious', duration: 850 },
+  { frame: 8, phase: 'curious', duration: 850 },
+  { frame: 9, phase: 'curious', duration: 850 },
+]
+const RETURN_TO_WORK: CompanionStep[] = [
+  { frame: 13, phase: 'work', duration: 160 },
+  { frame: 14, phase: 'work', duration: 160 },
+  { frame: 15, phase: 'work', duration: 160 },
+]
 const STILL: CompanionState = { frame: 12, phase: 'idea', animated: false }
+
+function motionAllowed() {
+  return document.documentElement.dataset.motion !== 'paused' &&
+    !window.matchMedia(REDUCED_MOTION_QUERY).matches
+}
 
 export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entries: DailyEntry[] }) {
   const [companion, setCompanion] = useState<CompanionState>(STILL)
+  const [pointerHovered, setPointerHovered] = useState(false)
   const replay = useRef<(() => void) | null>(null)
+  const startPick = useRef<((destination: string) => boolean) | null>(null)
+  const setInterest = useRef<((active: boolean) => void) | null>(null)
   const lastRandomId = useRef(entry.id)
   const router = useRouter()
   const byDay = new Map<string, DailyEntry>()
@@ -41,12 +63,29 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
     if (!byDay.has(note.date) || note.featured) byDay.set(note.date, note)
   }
   const days = [...byDay.values()]
+  const isPicking = companion.phase === 'picking'
+
+  const navigateTo = useCallback((destination: string) => {
+    if (destination.startsWith('#')) {
+      // Explicit scrolling also handles picking the currently selected fragment.
+      window.location.assign(destination)
+      document.getElementById(destination.slice(1))?.scrollIntoView({
+        block: 'start',
+        behavior: motionAllowed() ? 'smooth' : 'instant',
+      })
+    } else {
+      router.push(destination)
+    }
+  }, [router])
 
   useEffect(() => {
     let timer: number | undefined
     let stepIndex = 0
+    let returning = false
     let spriteReady = false
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let pendingDestination: string | null = null
+    let pointerInterested = false
+    const preference = window.matchMedia(REDUCED_MOTION_QUERY)
     const sprite = new window.Image()
 
     function stop() {
@@ -66,47 +105,92 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
         setCompanion(STILL)
         return
       }
-      const step = SEQUENCE[stepIndex]
-      stepIndex = (stepIndex + 1) % SEQUENCE.length
+      const sequence = returning ? RETURN_TO_WORK : pointerInterested ? CURIOUS : SEQUENCE
+      const step = sequence[stepIndex]
+      stepIndex += 1
+      if (stepIndex === sequence.length) {
+        stepIndex = sequence === CURIOUS ? 1 : 0
+        returning = false
+      }
       setCompanion({ frame: step.frame, phase: step.phase, animated: true })
       timer = window.setTimeout(advance, step.duration)
     }
 
     function restart() {
+      if (pendingDestination) return
       stepIndex = 0
+      returning = false
       advance()
     }
 
+    function finishPick() {
+      const destination = pendingDestination
+      pendingDestination = null
+      restart()
+      if (destination) navigateTo(destination)
+    }
+
+    function syncMotion() {
+      if (pendingDestination) {
+        finishPick()
+      } else {
+        restart()
+      }
+    }
+
     replay.current = restart
+    startPick.current = (destination) => {
+      if (pendingDestination) return false
+      stop()
+      pendingDestination = destination
+      if (!canAnimate()) {
+        finishPick()
+        return true
+      }
+      setCompanion({ frame: 12, phase: 'picking', animated: true })
+      timer = window.setTimeout(finishPick, PICK_DURATION)
+      return true
+    }
+    setInterest.current = (active) => {
+      const wasInterested = pointerInterested
+      pointerInterested = active
+      if (pendingDestination || wasInterested === pointerInterested) return
+      stepIndex = 0
+      returning = !pointerInterested
+      advance()
+    }
     sprite.onload = () => {
       spriteReady = true
       restart()
     }
     sprite.src = asset('/ahamed-work-think.png')
 
-    const observer = new MutationObserver(restart)
+    const observer = new MutationObserver(syncMotion)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] })
-    preference.addEventListener('change', restart)
-    document.addEventListener('visibilitychange', restart)
+    preference.addEventListener('change', syncMotion)
+    document.addEventListener('visibilitychange', syncMotion)
 
     return () => {
       stop()
       replay.current = null
+      startPick.current = null
+      setInterest.current = null
       sprite.onload = null
       observer.disconnect()
-      preference.removeEventListener('change', restart)
-      document.removeEventListener('visibilitychange', restart)
+      preference.removeEventListener('change', syncMotion)
+      document.removeEventListener('visibilitychange', syncMotion)
     }
-  }, [])
+  }, [navigateTo])
 
   function pickRandomDay(event: MouseEvent<HTMLAnchorElement>) {
-    // Keep a useful native destination for modified clicks and without JavaScript.
-    if (days.length < 2 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    // Modified and auxiliary clicks retain the real native link destination.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !startPick.current) return
     event.preventDefault()
     const alternatives = days.filter(note => note.id !== lastRandomId.current)
-    const chosen = alternatives[Math.floor(Math.random() * alternatives.length)]
-    lastRandomId.current = chosen.id
-    router.push(chosen.id === entry.id ? '#daily-highlight' : `/notes#${chosen.id}`)
+    const choices = alternatives.length ? alternatives : days
+    const chosen = choices[Math.floor(Math.random() * choices.length)] ?? entry
+    const destination = chosen.id === entry.id ? '#daily-highlight' : `/notes#${chosen.id}`
+    if (startPick.current(destination)) lastRandomId.current = chosen.id
   }
 
   return (
@@ -127,11 +211,35 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
         </a>
         <DeskCompanion frame={companion.frame} phase={companion.phase} animated={companion.animated} onReplay={() => replay.current?.()} />
       </div>
-      <a className="notebook-random" href={days.length < 2 ? '#daily-highlight' : asset('/notes')} onClick={pickRandomDay}>
-        <svg className="notebook-random-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c2 0 3-2 4-4m2-2c1-2 2-4 4-4h3m-3-3 3 3-3 3m0 4 3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        <span>Pick a random day's thought</span>
+      <a
+        className="notebook-random"
+        href={days.length < 2 ? '#daily-highlight' : asset('/notes')}
+        aria-busy={isPicking}
+        data-picking={isPicking}
+        data-hovered={pointerHovered}
+        onClick={pickRandomDay}
+        onPointerEnter={event => {
+          if (event.pointerType === 'touch') return
+          setPointerHovered(true)
+          setInterest.current?.(true)
+        }}
+        onPointerLeave={() => {
+          setPointerHovered(false)
+          setInterest.current?.(false)
+        }}
+        onPointerCancel={() => {
+          setPointerHovered(false)
+          setInterest.current?.(false)
+        }}
+      >
+        <svg className="notebook-random-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path className="shuffle-branch-forward" d="M4 7h3c5 0 5 10 10 10h3m-3-3 3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="shuffle-branch-back" d="M4 17h3c2 0 3-2 4-4m2-2c1-2 2-4 4-4h3m-3-3 3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span>{isPicking ? 'Picking a thought' : "Pick a random day's thought"}</span>
         <Arrow />
       </a>
+      <p className="sr-only" role="status">{isPicking ? 'Picking a day from the notebook.' : ''}</p>
       <div className="today-panel-bottom">
         <span>{days.length} {days.length === 1 ? 'day' : 'days'} in the notebook.</span>
         <MotionControl />

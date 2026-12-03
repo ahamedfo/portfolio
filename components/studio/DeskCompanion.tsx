@@ -1,8 +1,9 @@
 'use client'
 
 import { asset } from '@/lib/paths'
+import SpiralEyes from './SpiralEyes'
 
-export type CompanionPhase = 'work' | 'thinking' | 'idea'
+export type CompanionPhase = 'work' | 'thinking' | 'idea' | 'curious' | 'picking'
 
 export default function DeskCompanion({
   frame,
@@ -24,8 +25,8 @@ export default function DeskCompanion({
         type="button"
         className="companion-stage"
         aria-label="Replay the work-to-idea animation"
-        title={animated ? 'One more little idea' : 'Motion is paused'}
-        disabled={!animated}
+        title={phase === 'picking' ? 'Picking a thought' : animated ? 'One more little idea' : 'Motion is paused'}
+        disabled={!animated || phase === 'picking'}
         onClick={onReplay}
       >
         <span
@@ -37,6 +38,7 @@ export default function DeskCompanion({
             backgroundPosition: `${column * 100 / 3}% ${row * 100 / 3}%`,
           }}
         />
+        {phase === 'picking' && <SpiralEyes />}
       </button>
     </div>
   )
