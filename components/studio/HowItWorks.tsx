@@ -70,7 +70,7 @@ export default function HowItWorks() {
           <p className="studio-film-caption">A quiet, captioned tour. Sound is not needed.</p>
           <details className="film-transcript">
             <summary>Read the tour</summary>
-            <p>Click the thought above my head to open the latest dated note. It is something I am building, learning, or working through.</p>
+            <p>Click the thought above my head to go down to “On my mind today” and read the latest dated note. It is something I am building, learning, or working through.</p>
             <p>A note can include a photo from that same moment. The notebook keeps each real date, and the random-day button becomes a way to revisit them as the notebook grows. Right now, it starts with one day.</p>
             <p>Next, I want to turn a daily photo and check-in sent to Instinct into a useful highlight here. That connection is planned; it is not publishing to this site yet.</p>
           </details>

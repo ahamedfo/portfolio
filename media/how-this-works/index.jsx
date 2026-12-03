@@ -10,10 +10,11 @@ function Enter({children, delay=0, style={}}) {
   return <div style={{opacity:interpolate(frame,[delay,delay+20],[0,1],clamp),translate:`0 ${interpolate(frame,[delay,delay+24],[18,0],clamp)}px`,...style}}>{children}</div>;
 }
 
-function Avatar({size=190,wave=false}) {
+function Avatar({size=190}) {
   const f=useCurrentFrame();
-  return <div style={{width:size,height:size,overflow:'hidden',position:'relative',translate:`0 ${Math.sin(f/21)*3}px`,rotate:`${Math.sin(f/30)*1.5}deg`}}>
-    <Img src={staticFile('ahamed-companion.png')} style={{position:'absolute',width:size*2,height:size*2,maxWidth:'none',left:wave?-size:0,top:0,imageRendering:'pixelated'}} />
+  const pose=f<52?Math.floor(f/13)%4:f<68?4:f<84?5:f<98?6:f<112?7:f<126?8:f<140?9:f<152?10:f<180?11:12;
+  return <div style={{width:size,height:size,overflow:'hidden',position:'relative'}}>
+    <Img src={staticFile('ahamed-work-think.png')} style={{position:'absolute',width:size*4,height:size*4,maxWidth:'none',left:-(pose%4)*size,top:-Math.floor(pose/4)*size,imageRendering:'pixelated'}} />
   </div>;
 }
 
@@ -33,21 +34,21 @@ function BubbleScene() {
   const f=useCurrentFrame();
   return <>
     <Title index="01">A thought, while it’s fresh.</Title>
-    <Enter style={{position:'absolute',left:128,top:230,width:480}}>
+    <Enter delay={152} style={{position:'absolute',left:128,top:230,width:480}}>
       <div style={{background:C.paper,color:C.dark,borderRadius:'43% 42% 38% 36% / 21% 26% 24% 25%',padding:'25px 40px',boxShadow:'7px 9px 0 #0d100c',rotate:`${Math.sin(f/50)*.6}deg`}}>
         <div style={{fontSize:17,fontFamily:'monospace',letterSpacing:1.4,marginBottom:11}}>DEC 3 / ON MY MIND</div>
         <div style={{fontSize:28,lineHeight:1.2,fontWeight:500}}>Before adding another agent, what would it actually improve?</div>
-        <div style={{fontSize:20,marginTop:12,color:'#57654c'}}>click me ↗</div>
+        <div style={{fontSize:20,marginTop:12,color:'#57654c'}}>click me ↓</div>
       </div>
       <span style={{position:'absolute',left:240,bottom:-28,width:20,height:18,borderRadius:'50%',background:C.paper}} />
       <span style={{position:'absolute',left:250,bottom:-49,width:10,height:9,borderRadius:'50%',background:C.paper}} />
     </Enter>
-    <div style={{position:'absolute',left:306,top:465}}><Avatar size={155} wave /></div>
+    <div style={{position:'absolute',left:285,top:433}}><Avatar size={190} /></div>
     <Enter delay={23} style={{position:'absolute',left:756,top:318,width:350}}>
       <div style={{fontSize:31,lineHeight:1.35,color:C.sage}}>Something I’m building.<br/>Something I’m learning.<br/>A question worth keeping.</div>
       <svg width="220" height="50" viewBox="0 0 220 50" style={{marginTop:15}}><path d="M3 31c60-18 125-15 207-7m-201 12c74-9 131-9 200-7" fill="none" stroke={C.gold} strokeWidth="3" strokeLinecap="round" strokeDasharray="430" strokeDashoffset={interpolate(f,[30,80],[430,0],clamp)} /></svg>
     </Enter>
-    <Caption>Click the thought above my head to open the latest note.</Caption>
+    <Caption>Click the thought to go down to “On my mind today.”</Caption>
   </>;
 }
 
@@ -61,7 +62,7 @@ function NoteScene() {
       <p style={{fontSize:25,lineHeight:1.45,margin:'0 0 23px',maxWidth:870}}>A reviewer with a narrower job might catch more. It also adds another model call. Does the extra judgment earn its cost?</p>
       <div style={{fontFamily:'monospace',fontSize:15,color:'#66705e',paddingTop:14,borderTop:'1px solid #c8cbbd'}}>A REAL NOTE / A REAL DATE / STILL THINKING IT THROUGH</div>
     </Enter>
-    <Caption>Open it for the idea, the context, and what I want to try next.</Caption>
+    <Caption>Read the idea, the context, and what I want to try next.</Caption>
   </>;
 }
 

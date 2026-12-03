@@ -1,148 +1,141 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
-import Link from 'next/link'
-import DeskCompanion from './DeskCompanion'
-import NotePhoto from './NotePhoto'
-import { noteDate, type DailyEntry } from '@/lib/daily'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import DeskCompanion, { type CompanionPhase } from './DeskCompanion'
+import { type DailyEntry } from '@/lib/daily'
+import { asset } from '@/lib/paths'
 import NoteFreshness from './NoteFreshness'
 import { MotionControl } from './StudioMotion'
 import { Arrow } from './Icons'
 
-export default function TodayPanel({
-  entry,
-  entries,
-}: {
-  entry: DailyEntry
-  entries: DailyEntry[]
-}) {
-  const [pickedId, setPickedId] = useState(entry.id)
-  const [isOpen, setIsOpen] = useState(false)
-  const [isRandomPick, setIsRandomPick] = useState(false)
-  const [announcement, setAnnouncement] = useState('')
-  const bubble = useRef<HTMLButtonElement>(null)
-  const preview = useRef<HTMLDivElement>(null)
-  const panelId = useId()
-  const headingId = useId()
+type CompanionStep = { frame: number; phase: CompanionPhase; duration: number }
+type CompanionState = Pick<CompanionStep, 'frame' | 'phase'> & { animated: boolean }
+
+// The pauses and hand transitions belong to one story, not separate idle timers.
+const SEQUENCE: CompanionStep[] = [
+  ...Array.from({ length: 20 }, (_, index) => ({ frame: index % 4, phase: 'work' as const, duration: 240 })),
+  { frame: 4, phase: 'thinking', duration: 480 },
+  { frame: 5, phase: 'thinking', duration: 280 },
+  { frame: 6, phase: 'thinking', duration: 180 },
+  { frame: 7, phase: 'thinking', duration: 900 },
+  { frame: 8, phase: 'thinking', duration: 650 },
+  { frame: 9, phase: 'thinking', duration: 600 },
+  { frame: 10, phase: 'thinking', duration: 320 },
+  { frame: 11, phase: 'idea', duration: 440 },
+  { frame: 12, phase: 'idea', duration: 7200 },
+  { frame: 13, phase: 'idea', duration: 220 },
+  { frame: 14, phase: 'work', duration: 220 },
+  { frame: 15, phase: 'work', duration: 220 },
+]
+const STILL: CompanionState = { frame: 12, phase: 'idea', animated: false }
+
+export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entries: DailyEntry[] }) {
+  const [companion, setCompanion] = useState<CompanionState>(STILL)
+  const replay = useRef<(() => void) | null>(null)
+  const lastRandomId = useRef(entry.id)
+  const router = useRouter()
   const byDay = new Map<string, DailyEntry>()
 
   for (const note of entries) {
     if (!byDay.has(note.date) || note.featured) byDay.set(note.date, note)
   }
   const days = [...byDay.values()]
-  const picked = days.find((note) => note.id === pickedId) ?? entry
-
-  function closeThought() {
-    setIsOpen(false)
-    bubble.current?.focus()
-  }
-
-  function focusPreview() {
-    preview.current?.focus({ preventScroll: true })
-    if (window.matchMedia('(max-width: 560px)').matches) {
-      preview.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
-    }
-  }
 
   useEffect(() => {
-    if (!isOpen) return
-    focusPreview()
-  }, [isOpen, pickedId, isRandomPick])
+    let timer: number | undefined
+    let stepIndex = 0
+    let spriteReady = false
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sprite = new window.Image()
 
-  function showToday() {
-    if (isOpen && !isRandomPick) {
-      closeThought()
-      return
+    function stop() {
+      window.clearTimeout(timer)
+      timer = undefined
     }
-    setPickedId(entry.id)
-    setIsRandomPick(false)
-    setIsOpen(true)
-    setAnnouncement(`Opened ${noteDate(entry.date)}: ${entry.title}`)
-  }
 
-  function pickRandomDay() {
-    const alternatives = days.filter((note) => note.id !== picked.id)
-    const choices = alternatives.length ? alternatives : days
-    const next = choices[Math.floor(Math.random() * choices.length)] ?? entry
-    setPickedId(next.id)
-    setIsRandomPick(true)
-    setIsOpen(true)
-    if (isOpen) focusPreview()
-    setAnnouncement(`Picked ${noteDate(next.date)}: ${next.title}`)
+    function canAnimate() {
+      return spriteReady && !preference.matches &&
+        document.documentElement.dataset.motion !== 'paused' &&
+        document.visibilityState === 'visible'
+    }
+
+    function advance() {
+      stop()
+      if (!canAnimate()) {
+        setCompanion(STILL)
+        return
+      }
+      const step = SEQUENCE[stepIndex]
+      stepIndex = (stepIndex + 1) % SEQUENCE.length
+      setCompanion({ frame: step.frame, phase: step.phase, animated: true })
+      timer = window.setTimeout(advance, step.duration)
+    }
+
+    function restart() {
+      stepIndex = 0
+      advance()
+    }
+
+    replay.current = restart
+    sprite.onload = () => {
+      spriteReady = true
+      restart()
+    }
+    sprite.src = asset('/ahamed-work-think.png')
+
+    const observer = new MutationObserver(restart)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] })
+    preference.addEventListener('change', restart)
+    document.addEventListener('visibilitychange', restart)
+
+    return () => {
+      stop()
+      replay.current = null
+      sprite.onload = null
+      observer.disconnect()
+      preference.removeEventListener('change', restart)
+      document.removeEventListener('visibilitychange', restart)
+    }
+  }, [])
+
+  function pickRandomDay(event: MouseEvent<HTMLAnchorElement>) {
+    // Keep a useful native destination for modified clicks and without JavaScript.
+    if (days.length < 2 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const alternatives = days.filter(note => note.id !== lastRandomId.current)
+    const chosen = alternatives[Math.floor(Math.random() * alternatives.length)]
+    lastRandomId.current = chosen.id
+    router.push(chosen.id === entry.id ? '#daily-highlight' : `/notes#${chosen.id}`)
   }
 
   return (
-    <aside
-      className="today-panel today-panel-thought"
-      aria-label="The latest thought on my desk"
-      onKeyDown={(event) => {
-        if (!isOpen || event.key !== 'Escape') return
-        event.preventDefault()
-        event.stopPropagation()
-        closeThought()
-      }}
-    >
+    <aside className="today-panel today-panel-thought" aria-label="The latest thought on my desk">
       <div className="today-panel-top">
         <NoteFreshness date={entry.date} />
         <span className="today-edition">A window into my notebook</span>
       </div>
-      <div className="thought-scene">
-        <button
-          ref={bubble}
-          type="button"
-          className="thought-bubble"
-          aria-expanded={isOpen}
-          aria-controls={panelId}
-          aria-label={isOpen && !isRandomPick ? 'Close the latest thought' : "Open the latest thought in Ahamed's notebook"}
-          onClick={showToday}
-        >
-          <span className="thought-bubble-label"><NoteFreshness date={entry.date} variant="heading" /></span>
-          <span className="thought-bubble-title">{entry.title}</span>
-          <span className="thought-bubble-prompt">{isOpen && !isRandomPick ? 'Close thought' : 'Click me'} <Arrow diagonal /></span>
+      <div className="thought-scene" data-phase={companion.phase} data-animated={companion.animated}>
+        <a className="thought-bubble" href="#daily-highlight" aria-label="Read the latest thought below">
+          <span className="thought-bubble-content">
+            <span className="thought-bubble-label"><NoteFreshness date={entry.date} variant="heading" /></span>
+            <span className="thought-bubble-title">{entry.title}</span>
+            <span className="thought-bubble-prompt">Click me <svg className="thought-down-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v13m-5-5 5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+          </span>
+          <span className="thought-dots" aria-hidden="true"><i /><i /><i /></span>
           <span className="thought-trail" aria-hidden="true"><i /><i /><i /></span>
-        </button>
-        <DeskCompanion />
+        </a>
+        <DeskCompanion frame={companion.frame} phase={companion.phase} animated={companion.animated} onReplay={() => replay.current?.()} />
       </div>
-
-      {isOpen && (
-        <div
-          ref={preview}
-          className="thought-preview"
-          id={panelId}
-          role="region"
-          aria-labelledby={headingId}
-          tabIndex={-1}
-        >
-          <div className="thought-preview-top">
-            <NoteFreshness date={picked.date} />
-            <button type="button" className="thought-preview-close" aria-label="Close the thought" onClick={closeThought}>
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-            </button>
-          </div>
-          <p className="thought-preview-kicker">{isRandomPick ? 'A day from the notebook' : 'The thought behind the bubble'}</p>
-          <h3 className="thought-preview-title" id={headingId}>{picked.title}</h3>
-          <p className="thought-preview-summary">{picked.summary}</p>
-          {picked.image && <NotePhoto image={picked.image} compact />}
-          <p className="thought-preview-detail">{picked.detail}</p>
-          <Link href={`/notes#${picked.id}`} className="thought-preview-link">Keep reading in the notebook <Arrow /></Link>
-        </div>
-      )}
-
-      <button
-        type="button"
-        className="notebook-random"
-        aria-controls={panelId}
-        onClick={pickRandomDay}
-      >
+      <a className="notebook-random" href={days.length < 2 ? '#daily-highlight' : asset('/notes')} onClick={pickRandomDay}>
         <svg className="notebook-random-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c2 0 3-2 4-4m2-2c1-2 2-4 4-4h3m-3-3 3 3-3 3m0 4 3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span>Pick a random day's thought</span>
         <Arrow />
-      </button>
+      </a>
       <div className="today-panel-bottom">
         <span>{days.length} {days.length === 1 ? 'day' : 'days'} in the notebook.</span>
         <MotionControl />
       </div>
-      <p className="sr-only" role="status">{announcement}</p>
     </aside>
   )
 }

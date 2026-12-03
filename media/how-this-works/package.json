@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "scripts": {
     "render": "remotion render index.jsx StudioTour ../../public/media/how-this-works.mp4 --codec=h264 --crf=23 --pixel-format=yuv420p --concurrency=2 --log=error",
-    "poster": "ffmpeg -hide_banner -loglevel error -ss 3 -i ../../public/media/how-this-works.mp4 -frames:v 1 -q:v 2 ../../public/media/how-this-works-poster.jpg"
+    "poster": "ffmpeg -hide_banner -loglevel error -y -ss 6.5 -i ../../public/media/how-this-works.mp4 -frames:v 1 -q:v 2 ../../public/media/how-this-works-poster.jpg"
   },
   "dependencies": {
     "@remotion/cli": "4.0.547",
