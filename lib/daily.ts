@@ -11,6 +11,13 @@ export type DailyEntry = {
   tags: string[]
   links: { label: string; url: string }[]
   featured: boolean
+  image?: {
+    src: string
+    alt: string
+    caption: string
+    width: number
+    height: number
+  }
 }
 
 export const dailyEntries = ([...feed.entries] as DailyEntry[]).sort((a, b) =>

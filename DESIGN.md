@@ -50,3 +50,20 @@ All client content must be anonymous beyond the removal of a name.
 Keep private evidence, raw notes, chat history, draft approvals, and credentials outside the public repository and static output.
 See `DAILY_FEED.md` for the candidate and approval contract.
 The website must not imply that Muse or Instinct is connected before a real end-to-end submission has been tested.
+
+## The studio should feel current
+
+Use a prominent calendar-aware Today label, not only a small absolute date.
+Compare against the New York calendar day and let old notes become Yesterday or an absolute date automatically.
+Keep the absolute source date available in static HTML.
+Avoid badges that imply the owner or an integration is online.
+
+The desk companion is an original portrait-based pixel character, with a short greeting and a link into the notebook.
+The wheel picks a real notebook day and reveals its actual thought.
+Show the real archive size, and do not fabricate older entries to make the interaction feel fuller.
+Gentle orbiting, a small idle movement, paper response, and project transitions are the motion budget.
+Provide a working pause control and honor reduced-motion settings.
+
+A daily image belongs to its note, rather than serving as unrelated decoration.
+Public photo derivatives must be reviewed together with the wording and alternative text.
+Raw private photos never enter the public repository automatically.

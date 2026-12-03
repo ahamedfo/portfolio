@@ -1,6 +1,9 @@
 import Link from 'next/link'
-import { kindLabels, noteDate, type DailyEntry } from '@/lib/daily'
+import { kindLabels, type DailyEntry } from '@/lib/daily'
 import { Arrow, Asterisk } from './Icons'
+import NoteFreshness from './NoteFreshness'
+import { MotionPaper } from './StudioMotion'
+import NotePhoto from './NotePhoto'
 
 const stageCaptions = {
   prototype: 'An early build, still being tested.',
@@ -23,59 +26,67 @@ export default function DailyNote({
   entry: DailyEntry
   compact?: boolean
 }) {
+  const Heading = compact ? 'h2' : 'h3'
   return (
-    <article
-      className={`daily-note ${compact ? 'daily-note-compact' : ''}`}
-      id={entry.id}
-    >
-      <div className="note-meta">
-        <span className="note-kicker">A note from the workbench</span>
-        <time dateTime={entry.date}>{noteDate(entry.date)}</time>
-      </div>
-      <div className="note-body">
-        <Asterisk className="note-star" />
-        <div>
-          <p className="note-category">
-            {kindLabels[entry.kind]}
-            {entry.tags[0] && <><span aria-hidden="true">/</span> {entry.tags[0]}</>}
-          </p>
-          <h2>{entry.title}</h2>
-          <p className="note-summary">{entry.summary}</p>
-          <details className="note-details">
-            <summary>
-              Open the note{' '}
-              <span className="note-plus" aria-hidden="true">
-                +
-              </span>
-            </summary>
-            <div className="note-expanded">
-              <p>{entry.detail}</p>
-              {entry.links.map((link) => (
-                <a
-                  key={link.url}
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {link.label} <Arrow diagonal />
-                </a>
-              ))}
-            </div>
-          </details>
+    <MotionPaper>
+      <article
+        className={`daily-note ${compact ? 'daily-note-compact' : ''}`}
+        id={entry.id}
+      >
+        <div className="note-meta">
+          <span className="note-kicker">A thought worth keeping</span>
+          <NoteFreshness date={entry.date} />
         </div>
-      </div>
-      {!compact && (
-        <div className="note-bottom">
-          <span>
-            {entry.stage === 'note'
-              ? noteCaptions[entry.kind]
-              : stageCaptions[entry.stage]}
-          </span>
-          <Link href="/notes">
-            The notebook <Arrow />
-          </Link>
+        <div className="note-body">
+          <Asterisk className="note-star" />
+          <div>
+            <p className="note-category">
+              {kindLabels[entry.kind]}
+              {entry.tags[0] && (
+                <>
+                  <span aria-hidden="true">/</span> {entry.tags[0]}
+                </>
+              )}
+            </p>
+            <Heading>{entry.title}</Heading>
+            <p className="note-summary">{entry.summary}</p>
+            {entry.image && <NotePhoto image={entry.image} />}
+            <details className="note-details">
+              <summary>
+                Open the note{' '}
+                <span className="note-plus" aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <div className="note-expanded">
+                <p>{entry.detail}</p>
+                {entry.links.map((link) => (
+                  <a
+                    key={link.url}
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {link.label} <Arrow diagonal />
+                  </a>
+                ))}
+              </div>
+            </details>
+          </div>
         </div>
-      )}
-    </article>
+        {!compact && (
+          <div className="note-bottom">
+            <span>
+              {entry.stage === 'note'
+                ? noteCaptions[entry.kind]
+                : stageCaptions[entry.stage]}
+            </span>
+            <Link href="/notes">
+              The notebook <Arrow />
+            </Link>
+          </div>
+        )}
+      </article>
+    </MotionPaper>
   )
 }

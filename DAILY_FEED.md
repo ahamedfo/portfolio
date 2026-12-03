@@ -42,15 +42,17 @@ The parent directory must already exist.
 `import` creates the feed if it is absent and validates the whole existing feed if it is present.
 It fails without changing the feed when validation or approval fails.
 
-The SHA256 covers the complete entry with canonical object-key ordering.
-Changing wording, stage, date, tags, link order, or any other entry value invalidates the previous approval.
+For a note without an image, the SHA256 covers the complete entry with canonical object-key ordering, preserving the original approval format.
+For a photo note, the proposal hash combines that complete public entry with a private SHA256 of the actual reviewed image bytes.
+Changing wording, stage, date, tags, link order, image metadata, or photo bytes invalidates the previous approval.
 Object-key ordering alone does not change the hash.
 Approval records provide a local review trail; they do not prove human identity or prevent someone with write access from forging both a draft and an approval.
 Do not give an unreviewed bot an instruction to run the approval step.
 
 ## Candidate and public contract
 
-A bot supplies exactly one public candidate object to `propose`, with all ten fields below and no additional metadata.
+A bot supplies exactly one public candidate object to `propose`, with the ten required fields below and an optional reviewed `image` object.
+No other metadata is accepted.
 This example describes a hypothetical learning entry, not a claim about work Ahamed completed.
 
 ```json
@@ -80,6 +82,7 @@ This example describes a hypothetical learning entry, not a claim about work Aha
 | `tags` | At most six unique plain-text strings, at most 32 characters each |
 | `links` | At most four unique objects containing only `label` and `url`; label at most 48 characters |
 | `featured` | Boolean; at most one entry per calendar date may be featured |
+| `image` | Optional object with exactly `src`, `alt`, `caption`, `width`, and `height`; see photo workflow below |
 
 Every prose field must be nonempty and already trimmed.
 Markup, control characters, hidden direction changes, embedded links, local filesystem paths, shell-substitution syntax, and long dashes are rejected.
@@ -103,6 +106,64 @@ The public feed contains only this envelope:
 The importer breaks date ties by ID when it writes a changed feed.
 A day can have several entries, one featured entry, or no featured entry.
 The site should show the actual entry dates and last update, without implying constant live monitoring.
+
+## Photos that belong to the daily highlight
+
+A note can include one real, reviewed photograph or screenshot that corresponds to its content.
+Do not attach an unrelated stock picture or imply an older photo was captured today.
+If an image shows an earlier build, say that in its caption.
+A diagram should be described as a diagram rather than passed off as a photograph.
+
+Add the optional image object to a candidate only after preparing the public derivative:
+
+```json
+"image": {
+  "src": "/daily/2026-12-03-evaluation-prototype.png",
+  "alt": "A local evaluation prototype showing a comparison of two outputs",
+  "caption": "A public-safe view of the prototype discussed in this note.",
+  "width": 1280,
+  "height": 800
+}
+```
+
+All five image fields are required when `image` is present.
+The `src` must use `/daily/` followed by a lowercase basename containing letters, numbers, hyphens, or underscores, then `.png`, `.jpg`, `.jpeg`, or `.webp`.
+Nested paths, remote URLs, query strings, fragments, encoding, hidden files, and traversal are refused.
+The basename must begin with a letter or number and contain at most 96 characters before its extension.
+Alt text is nonempty plain text of at most 180 characters, and the caption is nonempty plain text of at most 240 characters.
+Width and height are declared integer dimensions from 1 through 8192.
+Use the actual dimensions of the approved derivative.
+
+The publishing sequence is:
+
+1. Keep the original picture, intake message, and private context outside the public checkout.
+2. Choose an image that supports the selected note, then inspect its full resolution and visible background.
+3. Crop or redact identifying details, including client names, faces without permission, badges, document text, monitor tabs, terminal paths, tickets, account names, internal hostnames, and confidential numbers.
+4. Remove location and other unnecessary embedded metadata using a trusted local image-processing tool.
+5. Inspect the resulting derivative and its caption before copying it to `public/daily/` with a new descriptive filename.
+6. Propose the note, review the exact public image fields together with the actual picture, approve, and import.
+
+The private proposal records an `imageSha256` digest of the reviewed derivative and combines it with the complete public entry in the proposal hash.
+The approval covers that combined hash, binding the note text, image source, caption, alt text, dimensions, and exact picture bytes.
+Proposal, approval, and import require the asset to exist.
+Approval and import recompute its digest, so substituting a different valid image at the same path is rejected.
+Changing both the private digest and proposal hash still cannot reuse the old approval.
+The image digest and private approval data never enter the public feed.
+Keep approved image assets immutable after import, using a new derivative filename and a new reviewed note when changing the picture.
+
+Structural `validateFeed` remains a pure check and does not read files.
+The proposal command, approval command, import command, and CLI `validate` also check that referenced images exist inside `public/daily/`, use real directories and regular files without symlinks, contain fewer than 10,000,000 bytes, and begin with the format signature matching their extension.
+The image read is bounded by that limit and rejects a file that changes while its digest is being read.
+A missing or invalid picture blocks approval/import instead of publishing a broken reference.
+Existing notes without an image remain valid.
+
+These checks identify a local asset and its format family.
+They do not decode the complete picture, verify its declared pixel dimensions, remove EXIF, analyze what it shows, or prove that it is safe to publish.
+Visual and metadata review remain necessary.
+No raw filesystem path, EXIF object, original filename, private upload metadata, or client evidence belongs in the public entry.
+
+The optional photo contract is implementation preparation.
+It does not establish a live image intake, automatic image selection, or vision integration with Instinct, Muse, or another personal agent.
 
 ## Provider-neutral adapter
 

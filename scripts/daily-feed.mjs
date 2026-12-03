@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash, randomUUID } from 'node:crypto'
 import * as fs from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { isIP } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,15 +11,16 @@ const ENTRY_KEYS = ['id', 'date', 'kind', 'title', 'summary', 'detail', 'stage',
 const KINDS = new Set(['build', 'research', 'learn', 'publish'])
 const STAGES = new Set(['note', 'prototype', 'pilot', 'production', 'released'])
 const MAX_JSON_BYTES = 2_000_000
+const MAX_IMAGE_BYTES = 10_000_000
 
 function check(condition, message) {
   if (!condition) throw new Error(message)
 }
 
-function fields(value, keys, label) {
+function fields(value, keys, label, optional = []) {
   check(value !== null && typeof value === 'object' && !Array.isArray(value), `${label} must be an object`)
   const actual = Object.keys(value)
-  check(actual.length === keys.length && actual.every(key => keys.includes(key)), `${label} has missing or unknown fields`)
+  check(keys.every(key => Object.hasOwn(value, key)) && actual.every(key => keys.includes(key) || optional.includes(key)), `${label} has missing or unknown fields`)
 }
 
 function text(value, label, max) {
@@ -56,7 +58,7 @@ function publicUrl(value) {
 }
 
 export function validateEntry(value) {
-  fields(value, ENTRY_KEYS, 'entry')
+  fields(value, ENTRY_KEYS, 'entry', ['image'])
   check(typeof value.id === 'string' && /^[a-z0-9][a-z0-9-]{2,79}$/.test(value.id), 'id must be a 3-80 character lowercase slug')
   validDate(value.date)
   check(KINDS.has(value.kind), 'kind is invalid')
@@ -75,7 +77,22 @@ export function validateEntry(value) {
     publicUrl(link.url)
   })
   check(new Set(value.links.map(link => link.url)).size === value.links.length, 'links must be unique')
-  return Object.fromEntries(ENTRY_KEYS.map(key => [key, value[key]]))
+  const keys = [...ENTRY_KEYS]
+  if (Object.hasOwn(value, 'image')) {
+    validateImage(value.image)
+    keys.push('image')
+  }
+  return Object.fromEntries(keys.map(key => [key, value[key]]))
+}
+
+function validateImage(image) {
+  fields(image, ['src', 'alt', 'caption', 'width', 'height'], 'image')
+  check(typeof image.src === 'string' && /^\/daily\/[a-z0-9][a-z0-9_-]{0,95}\.(?:png|jpe?g|webp)$/.test(image.src), 'image src must be a safe local /daily/ image path')
+  text(image.alt, 'image alt', 180)
+  text(image.caption, 'image caption', 240)
+  for (const dimension of ['width', 'height']) {
+    check(Number.isInteger(image[dimension]) && image[dimension] >= 1 && image[dimension] <= 8192, `image ${dimension} must be an integer from 1 to 8192`)
+  }
 }
 
 export function validateFeed(value) {
@@ -110,9 +127,83 @@ export function entryHash(entry) {
   return createHash('sha256').update(canonical(validateEntry(entry))).digest('hex')
 }
 
+export function proposalHash(entry, imageSha256) {
+  const checkedEntry = validateEntry(entry)
+  if (!checkedEntry.image) {
+    check(imageSha256 === undefined, 'a note without an image must not have an image digest')
+    return entryHash(checkedEntry)
+  }
+  check(typeof imageSha256 === 'string' && /^[a-f0-9]{64}$/.test(imageSha256), 'image digest must be a SHA256')
+  return createHash('sha256').update(canonical({ entry: checkedEntry, imageSha256 })).digest('hex')
+}
+
 function inside(parent, child) {
   const relative = path.relative(parent, child)
   return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
+}
+
+async function imageDirectory(root) {
+  const publicRoot = path.join(root, 'public')
+  const dailyRoot = path.join(publicRoot, 'daily')
+  for (const directory of [publicRoot, dailyRoot]) {
+    const stat = await fs.lstat(directory)
+    check(stat.isDirectory() && !stat.isSymbolicLink(), 'daily image directories must be real directories without symlinks')
+    check(inside(root, await fs.realpath(directory)), 'daily image directory must remain inside the checkout')
+  }
+  return dailyRoot
+}
+
+async function validateImageFile(image, projectRoot) {
+  validateImage(image)
+  const root = await fs.realpath(projectRoot)
+  const dailyRoot = await imageDirectory(root)
+  const filename = path.join(dailyRoot, path.basename(image.src))
+  const stat = await fs.lstat(filename)
+  check(stat.isFile() && !stat.isSymbolicLink(), 'daily image must be a regular file without symlinks')
+  check(inside(dailyRoot, await fs.realpath(filename)), 'daily image must remain inside public/daily')
+  const handle = await fs.open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  try {
+    const opened = await handle.stat()
+    check(opened.isFile() && opened.size > 0 && opened.size < MAX_IMAGE_BYTES, 'daily image must be a nonempty regular file under 10 MB')
+    check(opened.dev === stat.dev && opened.ino === stat.ino, 'daily image changed while it was being opened; retry with a stable derivative')
+    // Bound memory and detect a file that changes while its digest is read.
+    const bytes = Buffer.alloc(opened.size + 1)
+    let bytesRead = 0
+    while (bytesRead < bytes.length) {
+      const result = await handle.read(bytes, bytesRead, bytes.length - bytesRead, bytesRead)
+      if (result.bytesRead === 0) break
+      bytesRead += result.bytesRead
+    }
+    const after = await handle.stat()
+    check(bytesRead === opened.size && after.size === opened.size && after.mtimeMs === opened.mtimeMs && after.ctimeMs === opened.ctimeMs, 'daily image changed while it was being read; retry with a stable derivative')
+    await imageDirectory(root)
+    const named = await fs.lstat(filename)
+    check(named.isFile() && !named.isSymbolicLink() && named.dev === opened.dev && named.ino === opened.ino && named.size === opened.size && named.mtimeMs === opened.mtimeMs, 'daily image path changed while it was being read; retry with a stable derivative')
+    check(inside(dailyRoot, await fs.realpath(filename)), 'daily image must remain inside public/daily')
+    const header = bytes.subarray(0, bytesRead)
+    const extension = path.extname(filename)
+    const matches = extension === '.png'
+      ? bytesRead >= 8 && header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : extension === '.webp'
+        ? bytesRead >= 12 && header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP'
+        : bytesRead >= 3 && header[0] === 255 && header[1] === 216 && header[2] === 255
+    check(matches, 'daily image signature must match its PNG, JPEG, or WebP extension')
+    return createHash('sha256').update(header).digest('hex')
+  } finally {
+    await handle.close()
+  }
+}
+
+/** Structural validation is separate from checking approved local asset files. */
+export async function validateImageAssets(value, projectRoot = PROJECT_ROOT) {
+  const feed = validateFeed(value)
+  const checked = new Set()
+  for (const entry of feed.entries) {
+    if (!entry.image || checked.has(entry.image.src)) continue
+    await validateImageFile(entry.image, projectRoot)
+    checked.add(entry.image.src)
+  }
+  return { imagesChecked: checked.size }
 }
 
 async function realDestination(target) {
@@ -169,27 +260,32 @@ function draftPath(state, id, kind) {
   return path.join(state, kind, `${id}.json`)
 }
 
-async function readDraft(state, id) {
+async function readDraft(state, id, root) {
   const draft = await readJson(draftPath(state, id, 'drafts'))
-  fields(draft, ['schemaVersion', 'draftId', 'createdAt', 'sha256', 'entry'], 'draft')
+  fields(draft, ['schemaVersion', 'draftId', 'createdAt', 'sha256', 'entry'], 'draft', ['imageSha256'])
   check(draft.schemaVersion === 1 && draft.draftId === id, 'draft identity is invalid')
   timestamp(draft.createdAt, 'draft createdAt')
-  check(draft.sha256 === entryHash(draft.entry), 'draft content was changed after proposal')
+  check(Boolean(draft.entry.image) === Object.hasOwn(draft, 'imageSha256'), 'draft image digest is missing or unexpected')
+  check(draft.sha256 === proposalHash(draft.entry, draft.imageSha256), 'draft content was changed after proposal')
+  if (draft.entry.image) {
+    check(await validateImageFile(draft.entry.image, root) === draft.imageSha256, 'image bytes changed after proposal; prepare and approve a new draft')
+  }
   return draft
 }
 
 export async function propose({ input, privateDir, projectRoot = PROJECT_ROOT }) {
   const entry = validateEntry(await readJson(input))
-  const { state } = await paths(privateDir, projectRoot)
+  const { state, root } = await paths(privateDir, projectRoot)
+  const imageSha256 = entry.image ? await validateImageFile(entry.image, root) : undefined
   const draftId = `draft-${randomUUID()}`
-  const draft = { schemaVersion: 1, draftId, createdAt: new Date().toISOString(), sha256: entryHash(entry), entry }
+  const draft = { schemaVersion: 1, draftId, createdAt: new Date().toISOString(), sha256: proposalHash(entry, imageSha256), entry, ...(imageSha256 ? { imageSha256 } : {}) }
   await atomicJson(draftPath(state, draftId, 'drafts'), draft, 0o600)
   return draft
 }
 
 export async function approve({ draftId, sha256, privateDir, projectRoot = PROJECT_ROOT }) {
-  const { state } = await paths(privateDir, projectRoot)
-  const draft = await readDraft(state, draftId)
+  const { state, root } = await paths(privateDir, projectRoot)
+  const draft = await readDraft(state, draftId, root)
   check(typeof sha256 === 'string' && /^[a-f0-9]{64}$/.test(sha256) && draft.sha256 === sha256, 'approval hash must match the exact reviewed entry')
   const approval = { schemaVersion: 1, draftId, sha256, approvedAt: new Date().toISOString() }
   await atomicJson(draftPath(state, draftId, 'approvals'), approval, 0o600)
@@ -209,7 +305,7 @@ async function publicFeedPath(root, feed) {
 
 export async function importDraft({ draftId, privateDir, feed = 'content/daily.json', projectRoot = PROJECT_ROOT }) {
   const { state, root } = await paths(privateDir, projectRoot)
-  const draft = await readDraft(state, draftId)
+  const draft = await readDraft(state, draftId, root)
   const approval = await readJson(draftPath(state, draftId, 'approvals'))
   fields(approval, ['schemaVersion', 'draftId', 'sha256', 'approvedAt'], 'approval')
   timestamp(approval.approvedAt, 'approvedAt')
@@ -227,9 +323,13 @@ export async function importDraft({ draftId, privateDir, feed = 'content/daily.j
       if (error.code !== 'ENOENT') throw error
       current = { schemaVersion: 1, updatedAt: new Date().toISOString(), entries: [] }
     }
+    await validateImageAssets(current, root)
+    if (draft.entry.image) {
+      check(await validateImageFile(draft.entry.image, root) === draft.imageSha256, 'image bytes changed after proposal; prepare and approve a new draft')
+    }
     const existing = current.entries.find(entry => entry.id === draft.entry.id)
     if (existing) {
-      check(entryHash(existing) === draft.sha256, 'an entry with this ID already exists with different content; use a new ID or review an explicit edit')
+      check(entryHash(existing) === entryHash(draft.entry), 'an entry with this ID already exists with different content; use a new ID or review an explicit edit')
       return { imported: false, id: existing.id, feed: filename }
     }
     const entries = [...current.entries, draft.entry].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
@@ -249,7 +349,7 @@ approve --draft DRAFT_ID --sha256 REVIEWED_HASH --private-dir /absolute/private/
 import --draft DRAFT_ID --private-dir /absolute/private/path [--feed content/daily.json]
 validate [--feed content/daily.json]
 
-Review every word and link before approving. Import updates a local file only.
+Review every word, link, and picture before approving. Import updates a local file only.
 `
 
 async function main(args) {
@@ -276,7 +376,8 @@ async function main(args) {
   } else if (command === 'approve') result = await approve({ ...common, sha256: options.sha256 })
   else if (command === 'import') result = await importDraft({ ...common, feed: options.feed })
   else {
-    validateFeed(await readJson(await publicFeedPath(PROJECT_ROOT, options.feed || 'content/daily.json')))
+    const feed = validateFeed(await readJson(await publicFeedPath(PROJECT_ROOT, options.feed || 'content/daily.json')))
+    await validateImageAssets(feed)
     result = { valid: true }
   }
   console.log(JSON.stringify(result, null, 2))

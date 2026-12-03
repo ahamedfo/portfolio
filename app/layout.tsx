@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('ahamed-studio-theme')==='light')document.documentElement.dataset.theme='light'}catch{}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('ahamed-studio-theme')==='light')document.documentElement.dataset.theme='light';if(localStorage.getItem('ahamed-studio-motion')==='paused')document.documentElement.dataset.motion='paused'}catch{}" }} />
       </head>
       <body className="min-h-screen bg-canvas font-sans text-ink-muted antialiased">
         <Nav />

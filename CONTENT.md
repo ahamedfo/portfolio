@@ -254,3 +254,18 @@ every screen still reads, and load it at 390px.
 
 The home page should render under about 450 words. If it creeps past that, something has
 been put back that belongs on `/work` or `/about`.
+
+## Current-day presentation and photos
+
+The homepage and notebook compare source dates with the current New York date after hydration.
+Today and Yesterday labels update at minute boundaries and when a visitor returns to the tab.
+The static export retains the actual source date for readers without JavaScript.
+
+The sidebar wheel selects one representative note per real calendar day, preferring the featured note.
+It does not synthesize archive entries or invent daily activity.
+The portrait-derived desk companion is decorative and is not a chat session or online-status indicator.
+
+Optional `image` metadata on an entry points to a reviewed derivative under `public/daily/`.
+The image, caption, alternative text, and date travel with the same note through the homepage and random-day view.
+See `DAILY_FEED.md` for the private approval and byte-integrity checks.
+Instinct photo understanding and delivery to the publisher still require a real account-level test.

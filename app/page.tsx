@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { profile } from '@/content/profile'
-import { latestHighlight } from '@/lib/daily'
+import { latestHighlight, dailyEntries } from '@/lib/daily'
 import DailyNote from '@/components/studio/DailyNote'
 import Workbench from '@/components/studio/Workbench'
+import TodayPanel from '@/components/studio/TodayPanel'
+import NoteFreshness from '@/components/studio/NoteFreshness'
 import { NewYorkClock } from '@/components/studio/StudioControls'
 import { Arrow, Asterisk } from '@/components/studio/Icons'
 
@@ -11,7 +13,18 @@ export default function Home() {
     <div className="studio-home">
       <section className="studio-hero" aria-labelledby="intro-title">
         <div className="hero-topline">
-          <span className="studio-eyebrow">A small corner of the internet</span>
+          <a
+            className="studio-eyebrow notebook-date-link"
+            href="#daily-highlight"
+          >
+            Notebook <span aria-hidden="true">/</span>{' '}
+            {latestHighlight ? (
+              <NoteFreshness date={latestHighlight.date} variant="short" />
+            ) : (
+              'As I go'
+            )}{' '}
+            <span aria-hidden="true">↓</span>
+          </a>
           <NewYorkClock />
         </div>
         <div className="hero-grid">
@@ -24,68 +37,49 @@ export default function Home() {
             <p className="hero-role">
               AI builder. Security researcher. Always a student.
             </p>
-          </div>
-          <div className="hero-aside">
-            <span className="margin-number" aria-hidden="true">
-              AF / NYC
-            </span>
-            <div className="orbit-sketch" aria-hidden="true">
-              <svg viewBox="0 0 170 150" fill="none">
-                <ellipse
-                  cx="85"
-                  cy="75"
-                  rx="70"
-                  ry="29"
-                  transform="rotate(-35 85 75)"
-                />
-                <ellipse
-                  cx="85"
-                  cy="75"
-                  rx="70"
-                  ry="29"
-                  transform="rotate(35 85 75)"
-                />
-                <circle cx="85" cy="75" r="5" />
-                <circle cx="143" cy="34" r="4" className="orbit-point" />
-              </svg>
-            </div>
-            <p>
-              Somewhere between
-              <br />
-              <span>“what if?”</span> and
-              <br />
-              <span>“it works.”</span>
+            <p className="hero-intro">
+              I build AI agents with teams at{' '}
+              <Link href="/experience#ibm">IBM</Link>, study how to make them
+              safer at <Link href="/research/nsoc-supply-chain">NYU</Link>, and
+              share the things I figure out along the way.
             </p>
+            <div className="hero-links">
+              <a href={`mailto:${profile.email}`}>
+                Say hello <Arrow diagonal />
+              </a>
+              <a href={profile.github}>
+                GitHub <Arrow diagonal />
+              </a>
+              <a href={profile.linkedin}>
+                LinkedIn <Arrow diagonal />
+              </a>
+              <Link href="/experience">
+                The longer story <Arrow />
+              </Link>
+            </div>
           </div>
-        </div>
-        <p className="hero-intro">
-          I build AI agents with teams at{' '}
-          <Link href="/experience#ibm">IBM</Link>, study how to make them safer
-          at <Link href="/research/nsoc-supply-chain">NYU</Link>, and share the
-          things I figure out along the way.
-        </p>
-        <div className="hero-links">
-          <a href={`mailto:${profile.email}`}>
-            Say hello <Arrow diagonal />
-          </a>
-          <a href={profile.github}>
-            GitHub <Arrow diagonal />
-          </a>
-          <a href={profile.linkedin}>
-            LinkedIn <Arrow diagonal />
-          </a>
-          <Link href="/experience">
-            The longer story <Arrow />
-          </Link>
+          {latestHighlight && <TodayPanel entry={latestHighlight} entries={dailyEntries} />}
         </div>
       </section>
       <section
         className="highlight-section"
         aria-label="Latest daily highlight"
+        id="daily-highlight"
       >
         <div className="section-heading note-section-heading">
-          <p className="section-index">01 / One thing worth sharing</p>
-          <span className="handwritten">the interesting bit, kept</span>
+          <div>
+            <p className="section-index">01 / What I'm thinking through</p>
+            <h2 className="daily-section-title">
+              {latestHighlight ? (
+                <NoteFreshness date={latestHighlight.date} variant="heading" />
+              ) : (
+                'From the notebook'
+              )}
+            </h2>
+          </div>
+          <Link href="/notes">
+            All notes <Arrow />
+          </Link>
         </div>
         {latestHighlight ? (
           <DailyNote entry={latestHighlight} />

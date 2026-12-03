@@ -362,7 +362,7 @@ export default function Workbench() {
         ))}
       </div>
       <div className="bench-panel">
-        <div className={`bench-visual bench-${project.id}`}>
+        <div key={project.id} className={`bench-visual bench-${project.id} bench-arrive`}>
           <Illustration kind={project.id} />
           <span className="bench-visual-caption">{project.label}</span>
         </div>
