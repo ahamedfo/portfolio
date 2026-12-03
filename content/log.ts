@@ -78,7 +78,7 @@ export const log: LogEntry[] = [
     status: 'shipped',
     title: 'BERT sentiment checks across 28,000 posts',
     readout:
-      'Fine-tuned BERT on roughly 28,000 social posts to sort sentiment and separate left and right leaning views on the same topics.',
+      'Used BERT to analyze sentiment across roughly 28,000 social posts and compare left and right leaning views on the same topics.',
     lenses: ['constraints', 'verification'],
   },
   {
@@ -90,7 +90,7 @@ export const log: LogEntry[] = [
     title: 'Teaching assistant for three CS courses',
     readout:
       'Ran review hours and labs and graded Scala for CSE 116, 220 and 191 over nearly three years. Explained code to students still learning it, every week, for three years.',
-    href: '/#teaching',
+    href: '/experience#teaching',
     lenses: ['delivery'],
   },
 
@@ -135,7 +135,7 @@ export const log: LogEntry[] = [
     title: 'How ransomware groups make money',
     readout:
       'Researched how groups work with affiliates, make money, and hide who is behind an attack. The work focused on threat intelligence.',
-    href: '/research#ransomware-intelligence',
+    href: '/research/ransomware-intelligence',
     lenses: ['security'],
   },
   {
@@ -144,9 +144,9 @@ export const log: LogEntry[] = [
     line: 'industry',
     station: 'new-york-1',
     status: 'shipped',
-    title: 'Security training game at AWS re:Invent',
+    title: 'Interactive security training at AWS re:Invent',
     readout:
-      'Turned GenAI threat detection and cloud risk into a game people could play. The conference drew 40,000+; roughly 400 played, based on my own estimate.',
+      'Developed hands-on scenarios covering GenAI threat detection and cloud risk for AWS re:Invent, a conference with 40,000+ attendees.',
     lenses: ['security', 'delivery'],
   },
   {
@@ -155,9 +155,9 @@ export const log: LogEntry[] = [
     line: 'industry',
     station: 'new-york-1',
     status: 'shipped',
-    title: 'Certification paths for a 2,200+ partner ecosystem',
+    title: 'Technical enablement for 400 partners',
     readout:
-      'Mapped out training paths and reviewed technical content for the partner network. The count refers to the network’s size, not how many people I trained.',
+      'Built certification pathways and reviewed technical training content to support 400 partners.',
     lenses: ['delivery', 'security'],
   },
 
@@ -392,16 +392,16 @@ export const log: LogEntry[] = [
     lenses: ['delivery', 'security'],
   },
   {
-    id: 'osiris-monitoring',
-    date: '2026-10',
+    id: 'nsoc-supply-chain',
+    date: '2026-11',
     line: 'research',
     station: 'new-york-2',
     status: 'research',
-    title: 'Placing human checks in network monitoring',
+    title: 'Open-source AI security research at NYU NSOC',
     readout:
-      'Scoped where a person should check an agent’s work in a network monitoring loop built on Zeek and Suricata.',
-    href: '/research#osiris-monitoring',
-    lenses: ['judgment', 'security'],
+      'Joined NSOC as an AI Security Researcher, studying model-loading risks in the Hugging Face ecosystem and building open-source community connections.',
+    href: '/research/nsoc-supply-chain',
+    lenses: ['security', 'verification'],
   },
 ]
 

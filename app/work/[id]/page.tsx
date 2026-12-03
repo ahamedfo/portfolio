@@ -29,8 +29,9 @@ export function generateStaticParams() {
   return cases.map((c) => ({ id: c.id }))
 }
 
-export function generateMetadata({ params }: { params: { id: string } }): Metadata {
-  const item = byId(params.id)
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const item = byId(id)
   if (!item) return { title: 'Not found | Ahamed Fofana' }
   return { title: `${item.title} | Ahamed Fofana`, description: item.blurb }
 }
@@ -41,8 +42,9 @@ const diagrams = {
   'agent-fleet': AgentFleetDiagram,
 }
 
-export default function CasePage({ params }: { params: { id: string } }) {
-  const item = byId(params.id)
+export default async function CasePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const item = byId(id)
   if (!item) notFound()
 
   const Diagram = item.diagram ? diagrams[item.diagram] : null
@@ -61,7 +63,7 @@ export default function CasePage({ params }: { params: { id: string } }) {
   return (
     <article className="mx-auto max-w-frame px-6 py-20">
       <Link
-        href="/#route"
+        href="/journey"
         className="font-mono text-[0.8125rem] text-ink-subtle transition-colors hover:text-ink"
       >
         &larr; The route
@@ -185,7 +187,7 @@ export default function CasePage({ params }: { params: { id: string } }) {
           {related.map((l) => (
             <li key={l.id}>
               <Link
-                href="/#route"
+                href="/journey"
                 className="inline-block border border-control px-3 py-1.5 font-mono text-[0.8125rem] text-ink-muted transition-colors hover:border-ink hover:text-ink"
               >
                 {l.label}

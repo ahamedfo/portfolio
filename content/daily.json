@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-03T16:43:09.805Z",
+  "entries": [
+    {
+      "id": "before-adding-another-agent",
+      "date": "2026-12-03",
+      "kind": "learn",
+      "title": "Before adding another agent, ask what it would actually improve.",
+      "summary": "A reviewer with a narrower job might catch more. It also adds another model call. The interesting part is finding out whether the extra judgment earns its cost.",
+      "detail": "I've been thinking about how to improve an agent that reviews a document against a long rubric. One option is to split the review into smaller, more focused jobs. I'd compare that with the simpler approach on the same human-reviewed examples, measuring quality alongside latency and cost. I'd also vary the order of the classification options to check whether the answer changes for the wrong reason. These are changes I want to benchmark, rather than improvements I'm assuming will work.",
+      "stage": "note",
+      "tags": [
+        "Agent evaluation",
+        "Design decisions"
+      ],
+      "links": [],
+      "featured": true
+    }
+  ]
+}

@@ -40,7 +40,7 @@ export const nodes: ConnectedNode[] = [
   { id: 'hr-classification', label: 'Classification agent evaluation', kind: 'secondary', where: 'IBM' },
   { id: 'legacy-modernization', label: 'Coding agent on legacy systems', kind: 'secondary', where: 'IBM' },
   { id: 'quantized-agents', label: 'Quantization across agent architectures', kind: 'research', where: 'Queen Mary University of London', href: '/research' },
-  { id: 'osiris-monitoring', label: 'Human-in-the-loop network monitoring', kind: 'research', where: 'NYU Osiris Lab', href: '/research' },
+  { id: 'nsoc-supply-chain', label: 'Open-source AI supply-chain security', kind: 'research', where: 'NYU NSOC', href: '/research/nsoc-supply-chain' },
   { id: 'ransomware-intelligence', label: 'Ransomware ecosystem research', kind: 'research', where: 'New York University', href: '/research' },
   { id: 'security-enablement', label: 'Security training and partner enablement', kind: 'role', where: 'SentinelOne' },
   { id: 'delivery-reliability', label: 'Testing, release, and on-call', kind: 'role', where: 'CVS Health' },
@@ -139,11 +139,6 @@ export const lenses: Lens[] = [
           'Permission granting is exactly the workflow where an agent should not quietly become more capable than anyone intended.',
       },
       {
-        nodeId: 'osiris-monitoring',
-        reason:
-          'A newly scoped research question about where the person belongs in an agent-driven monitoring loop. No result yet.',
-      },
-      {
         nodeId: 'hr-classification',
         reason:
           'The baseline is human-approved work, which keeps the human judgment as the reference rather than the thing being replaced.',
@@ -177,9 +172,9 @@ export const lenses: Lens[] = [
           'Identity and access provisioning, approached as a permission-model problem rather than a scripting problem.',
       },
       {
-        nodeId: 'osiris-monitoring',
+        nodeId: 'nsoc-supply-chain',
         reason:
-          'Network monitoring with Zeek and Suricata, at the scoping stage.',
+          'Researching model-loading risks and the open-source software that AI systems depend on.',
       },
       {
         nodeId: 'legacy-modernization',

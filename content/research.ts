@@ -52,19 +52,19 @@ export const researchAreas: ResearchArea[] = [
     title: 'What compression does to a team of agents',
     line: 'Everyone evaluates agents at full precision. Everyone deploys them compressed. I measured the gap.',
     affiliation: 'Queen Mary University of London',
-    period: 'May 2026 to present',
+    period: 'May 2026 to November 2026',
     status: 'Manuscript drafted',
     stat: { value: '87', label: 'configurations' },
     href: '/research/quantization',
   },
   {
-    id: 'osiris-monitoring',
-    title: 'Where a person belongs in network monitoring',
-    line: 'An agent watching a network still needs a human somewhere. Working out where.',
-    affiliation: 'NYU Osiris Lab',
-    period: 'October 2026 to present',
-    status: 'Scoping',
-    href: '/research/osiris-monitoring',
+    id: 'nsoc-supply-chain',
+    title: 'Security in the open-source AI supply chain',
+    line: 'Studying the boundary between downloaded model files and the code that loads them.',
+    affiliation: 'NYU NSOC',
+    period: 'November 2026 to present',
+    status: 'In progress',
+    href: '/research/nsoc-supply-chain',
   },
   {
     id: 'ransomware-intelligence',
@@ -102,7 +102,7 @@ export const quantizationStudy = {
   id: 'quantized-agents',
   title: 'What does compressing a model do to a team of agents?',
   affiliation: 'Queen Mary University of London',
-  period: 'May 2026 to present',
+  period: 'May 2026 to November 2026',
   status: 'Manuscript drafted, not submitted',
   lenses: ['orchestration', 'verification', 'constraints'],
 
@@ -185,7 +185,7 @@ export const nlpBuffalo = {
   status: 'Completed',
   body: [
     'Two pieces of undergraduate research, both about getting a machine to say something useful about a pile of text.',
-    'The first fine-tuned BERT for sentiment across roughly 28,000 social posts, and used it to separate left and right leaning views on the same topics. The second pulled news articles through the Media Cloud API and ran gensim LDA over them to find what the coverage was actually about, with pyLDAvis to look at the result rather than trust it.',
+    'The first used BERT to analyze sentiment across roughly 28,000 social posts and compare left and right leaning views on the same topics. The second pulled news articles through the Media Cloud API and ran gensim LDA over them to find what the coverage was actually about, with pyLDAvis to inspect the result.',
     'The topic-modelling code is public. It is the oldest thing on this site and the first time I checked a model instead of believing it.',
   ],
   repo: 'https://github.com/ahamedfo/MediaCloudAPI',
@@ -193,14 +193,14 @@ export const nlpBuffalo = {
 
 export const otherResearch: ResearchProject[] = [
   {
-    id: 'osiris-monitoring',
-    title: 'Human-in-the-loop agentic harnesses for network monitoring',
-    affiliation: 'NYU Osiris Lab',
-    period: 'October 2026 to present',
-    status: 'Project scoping',
+    id: 'nsoc-supply-chain',
+    title: 'Open-source AI supply-chain security',
+    affiliation: 'NYU NSOC',
+    period: 'November 2026 to present',
+    status: 'In progress',
     question:
-      'A new project looking at where a person belongs in an agent-driven network monitoring loop, using an open-source Zeek and Suricata stack. We are at the stage of defining the research question and reviewing prior work. There is no harness, no result, and no deployed monitoring system yet.',
-    lenses: ['judgment', 'security'],
+      'I study model-loading risks and open-source AI supply-chain security in the Hugging Face ecosystem. The current work involves researching ecosystem tooling and building connections with open-source communities.',
+    lenses: ['security', 'verification'],
   },
   {
     id: 'ransomware-intelligence',

@@ -1,17 +1,9 @@
 import type { Config } from 'tailwindcss'
 
 /**
- * Linear.
- *
- * Every value here comes from DESIGN.md at the repo root, vendored from
- * voltagent/awesome-design-md. Read that file before changing any of it. The
- * three deviations from the system as written are documented at the top of it
- * and repeated in the comments below, so nobody has to go looking.
- *
- * The one idea to hold on to: hierarchy comes from the SURFACE LADDER, not
- * from borders. Canvas, then surface-1 for a panel, then surface-2 for a
- * featured or hovered panel. A page built out of hairline rules is the thing
- * this system exists to replace.
+ * Shared tokens for the studio and the longer work/research pages.
+ * Colors resolve through the two themes in app/studio.css.
+ * The existing type and spacing scale keeps the detailed pages consistent.
  */
 const config: Config = {
   content: [
@@ -22,61 +14,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Never #000000. The faint blue tint is the point.
-        canvas: '#010102',
-        surface: {
-          1: '#0f1011', // panels, cards
-          2: '#141516', // featured or hovered panel
-          3: '#18191a', // menus, sub-nav
-          4: '#191a1b',
-        },
-        // Decorative. Deliberately below 3:1. A panel is identified by its
-        // fill, not by its edge, so these never carry meaning.
-        hairline: '#23252a',
-        'hairline-strong': '#34343a',
-
-        ink: {
-          DEFAULT: '#f7f8f8', // 17.90:1 on surface-1
-          muted: '#d0d6e0', // 13.04:1
-          subtle: '#8a8f98', // 5.86:1
-        },
-        // DEVIATION: never used for text, where it measures 3.30:1 and fails.
-        // This is the border colour for interactive controls, where the bar is
-        // 3:1 and it clears it.
-        control: '#62666d',
-
-        // The single chromatic accent. Brand mark, focus ring, primary CTA.
-        // Never a section background, never a card fill.
-        primary: {
-          DEFAULT: '#5e6ad2', // white on this measures 4.70:1 and passes
-          // DEVIATION: this is the LINK TEXT colour, 6.64:1 on surface-1.
-          // Base lavender as text is 4.05:1 and fails. It is also the focus
-          // ring and the hover ring on the primary button, whose fill does
-          // not lighten, because white on #828fff drops to 2.87:1.
-          hover: '#828fff',
-          focus: '#5e69d1',
-        },
-
-        success: '#27a644',
-
-        /**
-         * DEVIATION: a second chromatic accent, scoped to the route chart.
-         *
-         * Linear forbids this. A chart does not have the option: two lines
-         * have to be tellable apart and a held claim has to read as held.
-         * These three were snapped into the dark-mode OKLCH lightness band
-         * and passed a palette validator for lightness, chroma floor,
-         * protan/deutan separation, normal-vision floor, and contrast. They
-         * appear nowhere outside the rail and its marks.
-         *
-         * Status is also carried by SHAPE, so the chart does not depend on
-         * anyone telling these hues apart.
-         */
-        chart: {
-          industry: '#B47819', // 5.12:1 on surface-1
-          research: '#04999B', // 5.47:1
-          held: '#CF5E53', // 4.88:1. mark only, never text
-        },
+        canvas: 'rgb(var(--canvas) / <alpha-value>)',
+        surface: { 1: 'rgb(var(--surface-1) / <alpha-value>)', 2: 'rgb(var(--surface-2) / <alpha-value>)', 3: 'rgb(var(--surface-3) / <alpha-value>)', 4: 'rgb(var(--surface-4) / <alpha-value>)' },
+        hairline: 'rgb(var(--hairline) / <alpha-value>)',
+        'hairline-strong': 'rgb(var(--hairline-strong) / <alpha-value>)',
+        ink: { DEFAULT: 'rgb(var(--ink) / <alpha-value>)', muted: 'rgb(var(--ink-muted) / <alpha-value>)', subtle: 'rgb(var(--ink-subtle) / <alpha-value>)' },
+        control: 'rgb(var(--control) / <alpha-value>)',
+        primary: { DEFAULT: 'rgb(var(--primary) / <alpha-value>)', hover: 'rgb(var(--primary-hover) / <alpha-value>)', focus: 'rgb(var(--primary-focus) / <alpha-value>)' },
+        success: '#509967',
+        chart: { industry: 'rgb(var(--chart-industry) / <alpha-value>)', research: 'rgb(var(--chart-research) / <alpha-value>)', held: 'rgb(var(--chart-held) / <alpha-value>)' },
       },
 
       fontFamily: {
@@ -119,7 +65,7 @@ const config: Config = {
 
       maxWidth: {
         prose: '62ch',
-        frame: '1280px',
+        frame: '1040px',
       },
     },
   },

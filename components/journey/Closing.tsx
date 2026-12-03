@@ -27,7 +27,7 @@ const destinations = [
     detail: `${log.length - 1} pieces, filterable by what they have in common.`,
   },
   {
-    href: '/',
+    href: '/experience',
     label: 'Roles, education, credentials',
     detail: 'Dates, titles and the rest of the resume.',
   },

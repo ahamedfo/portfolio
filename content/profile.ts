@@ -19,15 +19,15 @@ export const profile = {
   github: 'https://github.com/ahamedfo',
 
   /** First viewport. States the work, not an aspiration. */
-  headline: 'I build agent workflows people can use, and checks that catch them when they are wrong.',
+  headline: 'I build AI agents, study how they fail, and share what I learn.',
 
   supportingLine:
-    'Applied AI engineering, cybersecurity, and multi-agent research, connected through client delivery and systems that get verified before anyone trusts them.',
+    'AI engineering, cybersecurity research, and teaching, from New York.',
 
   /** Two short paragraphs under the headline. */
   intro: [
-    'I am an AI Forward Deployed Engineer in IBM Client Engineering. I sit with enterprise clients, work out which part of their workflow an agent can actually carry, build it, and show it running. The part I care most about is the check: a policy hook that blocks a destructive tool call, a geometry test that catches a bad extraction, an evaluation that compares an agent against work a human already approved.',
-    'Alongside that I do research on multi-agent orchestration at Queen Mary University of London, where I measure what quantized models do to agent coordination, and I am scoping human-in-the-loop network monitoring research at NYU Osiris Lab. I am finishing an MS in Cybersecurity at NYU.',
+    'I am an AI Forward Deployed Engineer in IBM Client Engineering. I work with clients to turn a messy process into something they can build, test, and use. That includes agent workflows, custom MCP tools, live demos, and checks that make the results easier to trust.',
+    'Outside IBM, I research open-source AI supply-chain security with NYU NSOC, focusing on model-loading risks in the Hugging Face ecosystem. I previously studied multi-agent orchestration and model quantization at Queen Mary University of London, and I am finishing an MS in Cybersecurity at NYU.',
   ],
 
   /**
@@ -94,8 +94,4 @@ export const education = [
   },
 ]
 
-/**
- * Arabic is kept here because it was dropped from the one-page resume for
- * space, not withdrawn. No other language or proficiency level is claimed.
- */
-export const languages = ['Arabic (conversational)']
+export const languages = ['Arabic (conversational)', 'French (conversational)']

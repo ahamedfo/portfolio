@@ -22,8 +22,9 @@ export function generateStaticParams() {
   return researchAreas.map((a) => ({ area: a.id }))
 }
 
-export function generateMetadata({ params }: { params: { area: string } }): Metadata {
-  const a = areaById(params.area)
+export async function generateMetadata({ params }: { params: Promise<{ area: string }> }): Promise<Metadata> {
+  const { area: areaId } = await params
+  const a = areaById(areaId)
   if (!a) return { title: 'Not found | Ahamed Fofana' }
   return { title: `${a.title} | Ahamed Fofana`, description: a.line }
 }
@@ -61,8 +62,9 @@ function Shell({
   )
 }
 
-export default function ResearchArea({ params }: { params: { area: string } }) {
-  const area = areaById(params.area)
+export default async function ResearchArea({ params }: { params: Promise<{ area: string }> }) {
+  const { area: areaId } = await params
+  const area = areaById(areaId)
   if (!area) notFound()
 
   if (area.id === 'quantization') {

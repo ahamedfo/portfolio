@@ -1,18 +1,18 @@
 # How this site is put together
 
-A static Next.js site built to `DESIGN.md` at the repo root, which is Linear's design
-system vendored from `voltagent/awesome-design-md`. **Read that file before changing any
-colour, type size, radius or spacing value.** Its three documented deviations are at the
-top of it.
+A static Next.js personal studio, built to the current `DESIGN.md`.
+Public words and records live in `content/`; layout lives in `components/` and `app/`.
 
-All the words live in `content/`, all the layout lives in `components/` and `app/`.
-Adding work means editing `content/`. It should never mean touching a component.
+## The homepage is the studio
 
-## The landing page is the resume. The journey is one click in.
+`/` introduces Ahamed and leads with the latest meaningful dated highlight.
+`/notes` is the growing notebook, and `/experience` holds the professional background.
+The workbench links to MEDPASS, the quantization study, NSOC, and YouTube.
+Its entries are selected work, rather than a promise of live activity in every category.
 
-`/` is roles, education and credentials. Two things sit where they belong rather than in
-a generic section: the quantization study links directly under the Queen Mary
-appointment, and praise sits under the role it is about.
+Daily entries live in `content/daily.json`.
+They are separate from the monthly career-route history in `content/log.ts`.
+See `DAILY_FEED.md` for private drafting, exact-wording approval, public imports, and the planned capture connection.
 
 ## /journey is a journey, not a document
 
@@ -77,22 +77,26 @@ components/
   diagrams/       Figure wrapper plus three inline SVG illustrations
 
 app/
-  page.tsx                the journey. nothing else
+  page.tsx                personal studio and daily highlight
+  notes/page.tsx          dated notebook
+  experience/page.tsx     professional background
   work/page.tsx           every entry, filterable
   work/[id]/page.tsx      one page per case study, generated from content/cases.ts
   research/page.tsx
-  about/page.tsx          roles, education, certifications, extra work, recognition
+  journey/page.tsx        interactive career route
 ```
 
 ## Where things live now
 
 | Route | What it is |
 |---|---|
-| `/` | roles, education, credentials, praise. the resume version |
+| `/` | personal studio and latest daily highlight |
+| `/notes` | dated notebook |
+| `/experience` | roles, education, credentials, praise |
 | `/journey` | opening, four places, closing |
 | `/work` | all entries, newest first, filterable by capability |
 | `/work/[id]` | the four case studies |
-| `/research` | the quantization study, with anchors for the other research |
+| `/research` | research index, with one page per area |
 
 ## Praise
 

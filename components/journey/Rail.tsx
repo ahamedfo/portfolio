@@ -56,7 +56,7 @@ export default function Rail() {
   const step = 100 / (stations.length - 1)
 
   return (
-    <div className="sticky top-14 z-40 border-b border-hairline bg-canvas/85 backdrop-blur-md">
+    <div className="journey-rail sticky z-40 border-b border-hairline bg-canvas/85 backdrop-blur-md">
       <div className="mx-auto max-w-frame px-6 py-4">
         <div className="relative">
           {/* the line */}
