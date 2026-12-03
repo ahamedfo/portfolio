@@ -22,8 +22,8 @@
   }
 
   ::selection {
-    background: rgba(94, 106, 210, 0.35);
-    color: #f7f8f8;
+    background: rgb(var(--primary-focus) / .3);
+    color: rgb(var(--ink));
   }
 
   ::-webkit-scrollbar {
@@ -41,11 +41,8 @@
     background: rgb(var(--hairline-strong));
   }
 
-  /* DESIGN.md specifies primary-focus at 50% opacity. On a near-black canvas
-     that is not a visible indicator, so this is full-opacity primary-hover at
-     2px: same hue family, 6.6:1, actually seeable. */
   :focus-visible {
-    outline: 2px solid #828fff;
+    outline: 2px solid rgb(var(--primary-focus));
     outline-offset: 2px;
     border-radius: 2px;
   }

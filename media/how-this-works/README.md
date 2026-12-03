@@ -2,6 +2,8 @@
 
 A 32-second silent, captioned motion explainer for the studio.
 The scene artwork matches the website palette and uses the original typing-to-thinking companion sprite.
+The artwork uses a graphite canvas, vermilion accents, and warm neutral paper.
+The character image keeps its original colors and identity.
 The first scene types, pauses, rests its chin, and reveals the thought with the idea pose.
 The thought points down to the existing daily note section, rather than opening a popup.
 The optional photo is explicitly an illustration, and the Instinct connection is explicitly planned.

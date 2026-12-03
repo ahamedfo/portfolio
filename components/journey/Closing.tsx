@@ -62,7 +62,7 @@ export default function Closing() {
         <div className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3">
           <a
             href={`mailto:${profile.email}`}
-            className="rounded-md bg-primary px-4 py-2.5 text-body-sm font-medium text-white transition-shadow hover:shadow-[0_0_0_1px_#828fff]"
+            className="rounded-md bg-primary px-4 py-2.5 text-body-sm font-medium text-white transition-shadow hover:shadow-[0_0_0_1px_rgb(var(--primary-hover))]"
           >
             {profile.email}
           </a>

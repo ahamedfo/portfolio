@@ -77,7 +77,7 @@ export default function Experience() {
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
             href="/journey"
-            className="rounded-md bg-primary px-4 py-2.5 text-body-sm font-medium text-white transition-shadow hover:shadow-[0_0_0_1px_#828fff]"
+            className="rounded-md bg-primary px-4 py-2.5 text-body-sm font-medium text-white transition-shadow hover:shadow-[0_0_0_1px_rgb(var(--primary-hover))]"
           >
             Walk it as a journey
           </Link>

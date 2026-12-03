@@ -12,7 +12,7 @@ import type { EntryStatus, LineId } from '@/content/log'
  *   SHAPE says its state. Solid, ring, dotted ring, broken ring.
  *
  * Because state lives in the shape, the rail survives grayscale and
- * colour-vision deficiency without anyone having to tell amber from teal.
+ * colour-vision deficiency without relying on the hue alone.
  * That is what makes the deviation safe rather than merely allowed.
  *
  * Tailwind only emits classes it can see as literal strings, which is why
@@ -20,11 +20,11 @@ import type { EntryStatus, LineId } from '@/content/log'
  */
 
 export const lineStroke: Record<LineId, string> = {
-  industry: '#B47819',
-  research: '#04999B',
+  industry: 'rgb(var(--chart-industry))',
+  research: 'rgb(var(--chart-research))',
 }
 
-export const HELD = '#CF5E53'
+export const HELD = 'rgb(var(--chart-held))'
 
 /** The mark itself. Hue from the line, shape from the status. */
 export function markClass(line: LineId, status: EntryStatus): string {
