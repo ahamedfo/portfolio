@@ -5,6 +5,8 @@ import DailyNote from '@/components/studio/DailyNote'
 import Workbench from '@/components/studio/Workbench'
 import TodayPanel from '@/components/studio/TodayPanel'
 import NoteFreshness from '@/components/studio/NoteFreshness'
+import InkLink from '@/components/studio/InkLink'
+import HowItWorks from '@/components/studio/HowItWorks'
 import { NewYorkClock } from '@/components/studio/StudioControls'
 import { Arrow, Asterisk } from '@/components/studio/Icons'
 
@@ -39,8 +41,8 @@ export default function Home() {
             </p>
             <p className="hero-intro">
               I build AI agents with teams at{' '}
-              <Link href="/experience#ibm">IBM</Link>, study how to make them
-              safer at <Link href="/research/nsoc-supply-chain">NYU</Link>, and
+              <InkLink href="/experience#ibm">IBM</InkLink>, study how to make them
+              safer at <InkLink href="/research/nsoc-supply-chain" sweep>NYU</InkLink>, and
               share the things I figure out along the way.
             </p>
             <div className="hero-links">
@@ -57,6 +59,7 @@ export default function Home() {
                 The longer story <Arrow />
               </Link>
             </div>
+            <HowItWorks />
           </div>
           {latestHighlight && <TodayPanel entry={latestHighlight} entries={dailyEntries} />}
         </div>
