@@ -1,10 +1,7 @@
 import Link from 'next/link'
 import { profile } from '@/content/profile'
-import { latestHighlight, dailyEntries } from '@/lib/daily'
-import DailyNote from '@/components/studio/DailyNote'
 import Workbench from '@/components/studio/Workbench'
-import TodayPanel from '@/components/studio/TodayPanel'
-import NoteFreshness from '@/components/studio/NoteFreshness'
+import { DailyHighlight, LatestThoughtPanel, NotebookDateLink } from '@/components/studio/DailySections'
 import InkLink from '@/components/studio/InkLink'
 import HowItWorks from '@/components/studio/HowItWorks'
 import { NewYorkClock } from '@/components/studio/StudioControls'
@@ -15,18 +12,7 @@ export default function Home() {
     <div className="studio-home">
       <section className="studio-hero" aria-labelledby="intro-title">
         <div className="hero-topline">
-          <a
-            className="studio-eyebrow notebook-date-link"
-            href="#daily-highlight"
-          >
-            Notebook <span aria-hidden="true">/</span>{' '}
-            {latestHighlight ? (
-              <NoteFreshness date={latestHighlight.date} variant="short" />
-            ) : (
-              'As I go'
-            )}{' '}
-            <span aria-hidden="true">↓</span>
-          </a>
+          <NotebookDateLink />
           <NewYorkClock />
         </div>
         <div className="hero-grid">
@@ -61,37 +47,10 @@ export default function Home() {
             </div>
             <HowItWorks />
           </div>
-          {latestHighlight && <TodayPanel entry={latestHighlight} entries={dailyEntries} />}
+          <LatestThoughtPanel />
         </div>
       </section>
-      <section
-        className="highlight-section"
-        aria-label="Latest daily highlight"
-        id="daily-highlight"
-      >
-        <div className="section-heading note-section-heading">
-          <div>
-            <p className="section-index">01 / What I'm thinking through</p>
-            <h2 className="daily-section-title">
-              {latestHighlight ? (
-                <NoteFreshness date={latestHighlight.date} variant="heading" />
-              ) : (
-                'From the notebook'
-              )}
-            </h2>
-          </div>
-          <Link href="/notes">
-            All notes <Arrow />
-          </Link>
-        </div>
-        {latestHighlight ? (
-          <DailyNote entry={latestHighlight} />
-        ) : (
-          <p className="empty-notes">
-            Nothing to pin up yet. Back at the workbench.
-          </p>
-        )}
-      </section>
+      <DailyHighlight />
       <Workbench />
       <section className="studio-about" aria-labelledby="about-title">
         <p className="section-index">03 / A little more context</p>

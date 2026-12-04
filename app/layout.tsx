@@ -5,6 +5,7 @@ import './studio.css'
 import './companion-effects.css'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
+import { DailyFeedProvider } from '@/components/studio/DailyFeed'
 
 const sans = Inter({
   subsets: ['latin'],
@@ -46,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen bg-canvas font-sans text-ink-muted antialiased">
         <Nav />
-        <main id="main">{children}</main>
+        <DailyFeedProvider><main id="main">{children}</main></DailyFeedProvider>
         <Footer />
       </body>
     </html>

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import DailyNote from '@/components/studio/DailyNote'
-import { dailyEntries } from '@/lib/daily'
+import { NotebookEntries } from '@/components/studio/DailySections'
 
 export const metadata: Metadata = {
   title: 'Notebook | Ahamed Fofana',
@@ -20,11 +19,7 @@ export default function Notes() {
           sharing.
         </p>
       </header>
-      <div className="notebook-entries">
-        {dailyEntries.map((entry) => (
-          <DailyNote key={entry.id} entry={entry} compact />
-        ))}
-      </div>
+      <NotebookEntries />
       <p className="notebook-end">More pages as I go.</p>
     </div>
   )

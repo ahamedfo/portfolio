@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "prebuild": "node scripts/daily-feed.mjs validate",
-    "test": "node --test scripts/*.test.mjs",
+    "test": "node --test scripts/*.test.mjs lib/*.test.mjs",
     "check": "tsc --noEmit && node scripts/daily-feed.mjs validate",
     "sync:youtube": "node scripts/sync-youtube.mjs",
     "preview": "node scripts/preview.mjs"
