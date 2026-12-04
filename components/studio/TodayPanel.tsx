@@ -2,18 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import DeskCompanion, { type CompanionPhase } from './DeskCompanion'
+import DeskCompanion, { COMPANION_ASSETS, type CompanionClip, type CompanionPhase } from './DeskCompanion'
 import { type DailyEntry } from '@/lib/daily'
 import { asset } from '@/lib/paths'
 import NoteFreshness from './NoteFreshness'
 import { MotionControl } from './StudioMotion'
 import { Arrow } from './Icons'
+import ShuffleDepthIcon from './ShuffleDepthIcon'
 
 type CompanionStep = { frame: number; phase: CompanionPhase; duration: number }
-type CompanionState = Pick<CompanionStep, 'frame' | 'phase'> & { animated: boolean }
+type CompanionState = Pick<CompanionStep, 'frame' | 'phase'> & { clip: CompanionClip; animated: boolean }
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-const PICK_DURATION = 1000
 
 // Ambient, curious, and picking actions all share the same scheduler.
 const SEQUENCE: CompanionStep[] = [
@@ -42,7 +42,9 @@ const RETURN_TO_WORK: CompanionStep[] = [
   { frame: 14, phase: 'work', duration: 160 },
   { frame: 15, phase: 'work', duration: 160 },
 ]
-const STILL: CompanionState = { frame: 12, phase: 'idea', animated: false }
+const PICK_SEQUENCE: CompanionStep[] = [80, 70, 70, 90, 100, 100, 110, 110, 110, 110, 110, 120, 130, 140, 180, 160]
+  .map((duration, frame) => ({ frame, phase: 'picking', duration }))
+const STILL: CompanionState = { clip: 'work', frame: 12, phase: 'idea', animated: false }
 
 function motionAllowed() {
   return document.documentElement.dataset.motion !== 'paused' &&
@@ -56,6 +58,7 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
   const startPick = useRef<((destination: string) => boolean) | null>(null)
   const setInterest = useRef<((active: boolean) => void) | null>(null)
   const lastRandomId = useRef(entry.id)
+  const companionStage = useRef<HTMLButtonElement>(null)
   const router = useRouter()
   const byDay = new Map<string, DailyEntry>()
 
@@ -83,10 +86,13 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
     let stepIndex = 0
     let returning = false
     let spriteReady = false
+    let pickReady = false
+    let pickIndex = 0
     let pendingDestination: string | null = null
     let pointerInterested = false
     const preference = window.matchMedia(REDUCED_MOTION_QUERY)
     const sprite = new window.Image()
+    const pickSprite = new window.Image()
 
     function stop() {
       window.clearTimeout(timer)
@@ -101,6 +107,16 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
 
     function advance() {
       stop()
+      if (pendingDestination) {
+        if (!canAnimate() || !pickReady) {
+          finishPick()
+          return
+        }
+        const step = PICK_SEQUENCE[pickIndex++]
+        setCompanion({ clip: 'pick', frame: step.frame, phase: step.phase, animated: true })
+        timer = window.setTimeout(pickIndex === PICK_SEQUENCE.length ? finishPick : advance, step.duration)
+        return
+      }
       if (!canAnimate()) {
         setCompanion(STILL)
         return
@@ -112,7 +128,7 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
         stepIndex = sequence === CURIOUS ? 1 : 0
         returning = false
       }
-      setCompanion({ frame: step.frame, phase: step.phase, animated: true })
+      setCompanion({ clip: 'work', frame: step.frame, phase: step.phase, animated: true })
       timer = window.setTimeout(advance, step.duration)
     }
 
@@ -143,12 +159,15 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
       if (pendingDestination) return false
       stop()
       pendingDestination = destination
-      if (!canAnimate()) {
-        finishPick()
-        return true
+      pickIndex = 0
+      if (canAnimate() && pickReady && companionStage.current) {
+        const bounds = companionStage.current.getBoundingClientRect()
+        const topInset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+        if (bounds.top < topInset || bounds.bottom > window.innerHeight) {
+          companionStage.current.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
       }
-      setCompanion({ frame: 12, phase: 'picking', animated: true })
-      timer = window.setTimeout(finishPick, PICK_DURATION)
+      advance()
       return true
     }
     setInterest.current = (active) => {
@@ -163,7 +182,9 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
       spriteReady = true
       restart()
     }
-    sprite.src = asset('/ahamed-work-think.png')
+    sprite.src = asset(COMPANION_ASSETS.work)
+    pickSprite.onload = () => { pickReady = true }
+    pickSprite.src = asset(COMPANION_ASSETS.pick)
 
     const observer = new MutationObserver(syncMotion)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] })
@@ -176,6 +197,7 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
       startPick.current = null
       setInterest.current = null
       sprite.onload = null
+      pickSprite.onload = null
       observer.disconnect()
       preference.removeEventListener('change', syncMotion)
       document.removeEventListener('visibilitychange', syncMotion)
@@ -209,7 +231,7 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
           <span className="thought-dots" aria-hidden="true"><i /><i /><i /></span>
           <span className="thought-trail" aria-hidden="true"><i /><i /><i /></span>
         </a>
-        <DeskCompanion frame={companion.frame} phase={companion.phase} animated={companion.animated} onReplay={() => replay.current?.()} />
+        <DeskCompanion stageRef={companionStage} clip={companion.clip} frame={companion.frame} phase={companion.phase} animated={companion.animated} onReplay={() => replay.current?.()} />
       </div>
       <a
         className="notebook-random"
@@ -217,6 +239,7 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
         aria-busy={isPicking}
         data-picking={isPicking}
         data-hovered={pointerHovered}
+        data-animated={companion.animated}
         onClick={pickRandomDay}
         onPointerEnter={event => {
           if (event.pointerType === 'touch') return
@@ -232,11 +255,8 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
           setInterest.current?.(false)
         }}
       >
-        <svg className="notebook-random-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path className="shuffle-branch-forward" d="M4 7h3c5 0 5 10 10 10h3m-3-3 3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          <path className="shuffle-branch-back" d="M4 17h3c2 0 3-2 4-4m2-2c1-2 2-4 4-4h3m-3-3 3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span>{isPicking ? 'Picking a thought' : "Pick a random day's thought"}</span>
+        <ShuffleDepthIcon active={pointerHovered && companion.animated} />
+        <span className="notebook-random-label">{isPicking ? 'Picking a thought' : "Pick a random day's thought"}</span>
         <Arrow />
       </a>
       <p className="sr-only" role="status">{isPicking ? 'Picking a day from the notebook.' : ''}</p>
