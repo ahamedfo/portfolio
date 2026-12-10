@@ -14,11 +14,7 @@ http.createServer(async (request, response) => {
       return
     }
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
-    if (pathname !== '/portfolio' && !pathname.startsWith('/portfolio/')) {
-      response.writeHead(404).end('Not found')
-      return
-    }
-    const relative = pathname.slice('/portfolio'.length).replace(/^\//, '')
+    const relative = pathname.replace(/^\//, '')
     const candidate = path.resolve(root, relative || 'index.html')
     if (!candidate.startsWith(`${root}${path.sep}`)) throw new Error('Invalid path')
     let filename
@@ -53,4 +49,4 @@ http.createServer(async (request, response) => {
   } catch {
     response.writeHead(400).end('Invalid request')
   }
-}).listen(port, '127.0.0.1', () => console.log(`Studio preview: http://127.0.0.1:${port}/portfolio`))
+}).listen(port, '127.0.0.1', () => console.log(`Studio preview: http://127.0.0.1:${port}/`))

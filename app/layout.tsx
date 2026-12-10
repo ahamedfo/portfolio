@@ -23,16 +23,16 @@ const DESCRIPTION =
   'Applied AI engineer at IBM Client Engineering. I build agent workflows for enterprise clients and put checks around them: enforced tool-use policy, deterministic validation, and evaluation against human-approved work. AI security research at NYU NSOC, multi-agent research, and things I learn along the way.'
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://ahamedfo.github.io'),
+  metadataBase: new URL('https://portfolio.ahamedtech.com'),
   title: 'Ahamed Fofana | AI, security & things worth building',
   description: DESCRIPTION,
   openGraph: {
     title: 'Ahamed Fofana | AI, security & things worth building',
     description: DESCRIPTION,
     type: 'website',
-    images: [{ url: '/portfolio/social-card.png', width: 1200, height: 630, alt: 'Ahamed Fofana: AI builder, security researcher, always a student.' }],
+    images: [{ url: '/social-card.png', width: 1200, height: 630, alt: 'Ahamed Fofana: AI builder, security researcher, always a student.' }],
   },
-  twitter: { card: 'summary_large_image', images: ['/portfolio/social-card.png'] },
+  twitter: { card: 'summary_large_image', images: ['/social-card.png'] },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

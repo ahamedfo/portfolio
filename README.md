@@ -1,4 +1,4 @@
-# ahamedfo.github.io/portfolio
+# portfolio.ahamedtech.com
 
 Personal site for Ahamed Fofana. Applied AI engineering, cybersecurity, and multi-agent research.
 
@@ -6,7 +6,7 @@ Static Next.js export, deployed to GitHub Pages from `main`.
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000/portfolio
+npm run dev     # http://localhost:3000/
 npm run build   # static export into ./out
 ```
 

@@ -201,7 +201,7 @@ publishing.**
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000/portfolio
+npm run dev     # http://localhost:3000/
 npm run build   # static export into ./out
 ```
 
@@ -212,20 +212,19 @@ until you restart it.
 To preview the real production output:
 
 ```bash
-mkdir -p /tmp/site && ln -sfn "$PWD/out" /tmp/site/portfolio
-cd /tmp/site && python3 -m http.server 4100
-# http://localhost:4100/portfolio/
+npm run preview
+# http://localhost:3147/
 ```
 
 Deployment facts that must stay in agreement:
 
 - **Output directory:** `out`. The workflow in `.github/workflows/deploy.yml` uploads it.
-- **Base path:** `/portfolio`, set in `next.config.js` as both `basePath` and
-  `assetPrefix`, and mirrored in `lib/paths.ts` as `BASE_PATH`. Change all three together.
+- **Base path:** empty, so the custom domain serves the site from its root.
+  Keep `next.config.js` and `lib/paths.ts` in agreement when changing it.
 - **Asset paths:** `next/link` prefixes internal hrefs automatically. A plain `<img src>`,
   `<link>`, or fetch from `public/` does **not**. Route raw assets through `asset()`.
 - **Direct links:** `output: 'export'` writes one HTML file per route, including one per
-  case id, so `/portfolio/work/<id>` resolves without client-side routing.
+  case id, so `/work/<id>` resolves without client-side routing.
 - **Publishing:** a push to `main` deploys. There is no staging step.
 
 ## Checks to run before publishing
