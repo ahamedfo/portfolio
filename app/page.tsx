@@ -41,6 +41,7 @@ export default function Home() {
               <a href={profile.linkedin}>
                 LinkedIn <Arrow diagonal />
               </a>
+              <a href={profile.youtube}>YouTube</a>
               <Link href="/experience">
                 The longer story <Arrow />
               </Link>

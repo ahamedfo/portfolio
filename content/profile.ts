@@ -17,6 +17,7 @@ export const profile = {
   email: 'af4074@nyu.edu',
   linkedin: 'https://www.linkedin.com/in/ahamedfofana/',
   github: 'https://github.com/ahamedfo',
+  youtube: 'https://www.youtube.com/@Ahamed_Ai',
 
   /** First viewport. States the work, not an aspiration. */
   headline: 'I build AI agents, study how they fail, and share what I learn.',

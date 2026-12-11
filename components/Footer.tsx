@@ -19,7 +19,7 @@ export default function Footer() {
         <div>
           <a href={profile.github}>GitHub</a>
           <a href={profile.linkedin}>LinkedIn</a>
-          <a href="https://www.youtube.com/@Ahamed_Ai">YouTube</a>
+          <a href={profile.youtube}>YouTube</a>
         </div>
       </div>
       <p className="footer-fineprint">
