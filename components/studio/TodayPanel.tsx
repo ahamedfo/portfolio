@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import DeskCompanion, { COMPANION_ASSETS, type CompanionClip, type CompanionPhase } from './DeskCompanion'
 import { type DailyEntry } from '@/lib/daily'
 import { asset } from '@/lib/paths'
@@ -59,7 +58,6 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
   const setInterest = useRef<((active: boolean) => void) | null>(null)
   const lastRandomId = useRef(entry.id)
   const companionStage = useRef<HTMLButtonElement>(null)
-  const router = useRouter()
   const byDay = new Map<string, DailyEntry>()
 
   for (const note of entries) {
@@ -77,9 +75,11 @@ export default function TodayPanel({ entry, entries }: { entry: DailyEntry; entr
         behavior: motionAllowed() ? 'smooth' : 'instant',
       })
     } else {
-      router.push(destination)
+      // Static hosting cannot recover a failed RSC fetch reliably.
+      // Load the HTML document directly and preserve the chosen note's hash.
+      window.location.assign(asset(destination))
     }
-  }, [router])
+  }, [])
 
   useEffect(() => {
     let timer: number | undefined
